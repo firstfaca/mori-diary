@@ -1,0 +1,97 @@
+{
+  "name": "mori-diary",
+  "productName": "Mori 日记",
+  "description": "本地优先、离线可用的个人日记桌面应用（SQLite WAL + FTS5 + Electron）",
+  "author": "Mori Diary Contributors",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/firstfaca/mori-diary.git"
+  },
+  "homepage": "https://github.com/firstfaca/mori-diary#readme",
+  "bugs": {
+    "url": "https://github.com/firstfaca/mori-diary/issues"
+  },
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "main": "server-dist/server/desktop.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "diary",
+    "journal",
+    "local-first",
+    "offline",
+    "sqlite",
+    "markdown",
+    "pdf",
+    "electron",
+    "react",
+    "typescript"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "vite",
+    "dev:server": "node server-dist/server/index.js --port 4174",
+    "start": "node server-dist/server/index.js --static dist --port 4173",
+    "build:server": "node scripts/cleanServerDist.mjs && tsc -p tsconfig.server.build.json",
+    "build": "npm run typecheck && npm run build:server && vite build",
+    "package:windows": "node scripts/packageWindows.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json --pretty false && tsc --noEmit -p tsconfig.node.json --pretty false && tsc --noEmit -p tsconfig.server.json --pretty false",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.4.1",
+    "date-fns": "^4.1.0",
+    "lucide-react": "^0.515.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.0",
+    "@testing-library/react": "^16.3.0",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^24.10.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^6.0.2",
+    "electron": "^42.4.0",
+    "electron-builder": "^26.15.3",
+    "jsdom": "^26.1.0",
+    "typescript": "~5.8.3",
+    "vite": "^8.0.16",
+    "vitest": "^4.1.8"
+  },
+  "build": {
+    "appId": "local.mori.diary",
+    "productName": "Mori Diary",
+    "electronVersion": "39.8.10",
+    "artifactName": "MoriDiary-${version}-portable.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "server-dist/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/better-sqlite3/**/*"
+    ],
+    "npmRebuild": true,
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,45 @@
+# Personal diary sources and local exports
+/20??-*/
+/private-data/
+/.test-storage/
+/data/
+/backups/
+/exports/
+
+# Local databases and exports
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.zip
+*.pdf
+*.tmp
+*.tmp-*
+
+# Environment variables
+.env
+.env.*
+
+# Frontend
+node_modules/
+dist/
+server-dist/
+release/
+/.desktop-build/
+/MoriDiary.exe
+coverage/
+*.log
+*.tsbuildinfo
+/vite.config.js
+/vite.config.d.ts
+
+# Rust / Tauri
+target/
+src-tauri/target/
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

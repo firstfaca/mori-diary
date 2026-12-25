@@ -109,7 +109,7 @@ npm start           # Serve production build at http://127.0.0.1:4173
 npm run package:windows
 ```
 
-This runs typecheck and production build, stages the Electron runtime dependencies (`better-sqlite3` native module) inside `.desktop-build/`, and produces:
+This runs typecheck and production build, stages the Electron runtime dependencies (`better-sqlite3` native module) in an isolated temporary directory, and produces:
 - Windows NSIS installer: `release/MoriDiary-<version>-setup.exe`
 - Windows portable build: `release/MoriDiary-<version>-portable.exe` (also copied to root `MoriDiary.exe`)
 

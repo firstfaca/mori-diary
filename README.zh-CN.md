@@ -108,7 +108,7 @@ npm start           # 以生产模式在 http://127.0.0.1:4173 启动
 npm run package:windows
 ```
 
-命令会自动完成类型检查、生产构建，并在 `.desktop-build/` 隔离目录中准备 Electron 所需的原生 `better-sqlite3` 模块，最终输出：
+命令会自动完成类型检查、生产构建，并在独立的临时隔离目录中准备 Electron 所需的原生 `better-sqlite3` 模块，最终输出：
 - Windows 安装程序：`release/MoriDiary-<version>-setup.exe`
 - Windows 便携版：`release/MoriDiary-<version>-portable.exe`（并同步复制到根目录 `MoriDiary.exe`）
 

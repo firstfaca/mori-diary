@@ -1,7 +1,9 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { prepareDesktopPackage } from "./prepareDesktopPackage.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const npmCli = process.env.npm_execpath;
@@ -20,79 +22,92 @@ const targets = portableOnly
     : ["nsis", "portable"];
 
 run(process.execPath, [npmCli, "run", "build"]);
-run(process.execPath, [
-  path.join(root, "scripts", "prepareDesktopPackage.mjs"),
-]);
-run(process.execPath, [
-  npmCli,
-  "--prefix",
-  path.join(root, ".desktop-build", "app"),
-  "install",
-  "--omit=dev",
-]);
 
-const builderEnv = { ...process.env };
+// Stage outside the repository tree so @electron/rebuild never walks up into root node_modules
+const stagingRoot = fs.mkdtempSync(path.join(os.tmpdir(), "mori-diary-build-"));
 
-run(
-  process.execPath,
-  [
-    path.join(
+try {
+  const { appDirectory } = prepareDesktopPackage(stagingRoot);
+
+  run(
+    process.execPath,
+    [npmCli, "install", "--omit=dev"],
+    process.env,
+    appDirectory,
+  );
+
+  run(
+    process.execPath,
+    [
+      path.join(
+        root,
+        "node_modules",
+        "electron-builder",
+        "out",
+        "cli",
+        "cli.js",
+      ),
+      "--projectDir",
+      appDirectory,
+      "--win",
+      ...targets,
+      "--x64",
+      "--publish",
+      "never",
+    ],
+    process.env,
+    appDirectory,
+  );
+
+  const packageJson = JSON.parse(
+    fs.readFileSync(path.join(root, "package.json"), "utf8"),
+  );
+
+  if (targets.includes("portable")) {
+    const portableArtifact = path.join(
       root,
-      "node_modules",
-      "electron-builder",
-      "out",
-      "cli",
-      "cli.js",
-    ),
-    "--projectDir",
-    path.join(root, ".desktop-build", "app"),
-    "--win",
-    ...targets,
-    "--x64",
-  ],
-  builderEnv,
-);
+      "release",
+      `MoriDiary-${packageJson.version}-portable.exe`,
+    );
+    const destination = path.join(root, "MoriDiary.exe");
 
-const packageJson = JSON.parse(
-  fs.readFileSync(path.join(root, "package.json"), "utf8"),
-);
+    if (!fs.existsSync(portableArtifact)) {
+      throw new Error(`未生成便携版文件：${portableArtifact}`);
+    }
 
-if (targets.includes("portable")) {
-  const portableArtifact = path.join(
-    root,
-    "release",
-    `MoriDiary-${packageJson.version}-portable.exe`,
-  );
-  const destination = path.join(root, "MoriDiary.exe");
-
-  if (!fs.existsSync(portableArtifact)) {
-    throw new Error(`未生成便携版文件：${portableArtifact}`);
+    fs.copyFileSync(portableArtifact, destination);
+    console.log(`Mori 便携版已生成：${destination}`);
   }
 
-  fs.copyFileSync(portableArtifact, destination);
-  console.log(`Mori 便携版已生成：${destination}`);
-}
-
-if (targets.includes("nsis")) {
-  const installerArtifact = path.join(
-    root,
-    "release",
-    `MoriDiary-${packageJson.version}-setup.exe`,
-  );
-  if (!fs.existsSync(installerArtifact)) {
-    throw new Error(`未生成安装程序文件：${installerArtifact}`);
+  if (targets.includes("nsis")) {
+    const installerArtifact = path.join(
+      root,
+      "release",
+      `MoriDiary-${packageJson.version}-setup.exe`,
+    );
+    if (!fs.existsSync(installerArtifact)) {
+      throw new Error(`未生成安装程序文件：${installerArtifact}`);
+    }
+    console.log(`Mori 安装程序已生成：${installerArtifact}`);
   }
-  console.log(`Mori 安装程序已生成：${installerArtifact}`);
+
+  if (process.env.MORI_CLEAN_RELEASE === "1") {
+    fs.rmSync(path.join(root, "release"), { recursive: true, force: true });
+    console.log("已清理中间输出目录 release/");
+  }
+} finally {
+  if (process.env.MORI_KEEP_STAGING !== "1") {
+    try {
+      fs.rmSync(stagingRoot, { recursive: true, force: true });
+    } catch {
+      // ignore temp cleanup failure
+    }
+  }
 }
 
-if (process.env.MORI_CLEAN_RELEASE === "1") {
-  fs.rmSync(path.join(root, "release"), { recursive: true, force: true });
-  console.log("已清理中间输出目录 release/");
-}
-
-function run(command, args, environment = process.env) {
+function run(command, args, environment = process.env, cwd = root) {
   const result = spawnSync(command, args, {
-    cwd: root,
+    cwd,
     env: environment,
     stdio: "inherit",
   });

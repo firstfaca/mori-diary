@@ -4,6 +4,7 @@ import Database from "better-sqlite3";
 import type { StorageInfo } from "../src/domain/diary.js";
 import { DiaryDatabase } from "./database.js";
 import {
+  resolveStoragePaths,
   resolveStoragePathsForDatabase,
   type StoragePaths,
 } from "./paths.js";
@@ -13,12 +14,19 @@ export interface DatabaseHealth {
   integrity: string;
 }
 
+export interface DataDirectoryMigrationResult {
+  health: DatabaseHealth;
+  migrated: boolean;
+  dataRoot: string;
+  copiedBackups: number;
+}
+
 const databaseExtensions = new Set([".db", ".sqlite", ".sqlite3"]);
 
 export class DatabaseManager {
   private database: DiaryDatabase;
   private currentPaths: StoragePaths;
-  private readonly defaultDatabasePath: string;
+  private defaultDatabasePath: string;
   private readonly onDatabaseChanged?: (databasePath: string) => void;
 
   constructor(
@@ -85,6 +93,89 @@ export class DatabaseManager {
 
   openDefaultDatabase(): DatabaseHealth {
     return this.openDatabaseFile(this.defaultDatabasePath);
+  }
+
+  /**
+   * Safely migrates (or switches) the active Mori data root to `targetRoot`.
+   * - If `<targetRoot>/data/mori.db` already exists, validates & switches without overwriting it.
+   * - Otherwise creates a verified standalone SQLite copy + copies existing `.db` snapshots,
+   *   keeping the original folder intact as a fallback safety copy.
+   */
+  async migrateToDirectory(
+    targetRoot: string,
+  ): Promise<DataDirectoryMigrationResult> {
+    const resolvedRoot = path.resolve(targetRoot);
+    const targetPaths = resolveStoragePaths(resolvedRoot);
+
+    if (samePath(targetPaths.databasePath, this.database.databasePath)) {
+      return {
+        health: this.getHealth(),
+        migrated: false,
+        dataRoot: resolvedRoot,
+        copiedBackups: 0,
+      };
+    }
+
+    fs.mkdirSync(targetPaths.dataDirectory, { recursive: true });
+    fs.mkdirSync(targetPaths.backupDirectory, { recursive: true });
+    verifyDirectoryWritable(targetPaths.dataDirectory);
+    verifyDirectoryWritable(targetPaths.backupDirectory);
+
+    const hasExistingTargetDb =
+      fs.existsSync(targetPaths.databasePath) &&
+      fs.statSync(targetPaths.databasePath).size > 0;
+
+    let copiedBackups = 0;
+    if (hasExistingTargetDb) {
+      validateExistingMoriDatabase(targetPaths.databasePath);
+      verifyDatabaseIntegrity(targetPaths.databasePath);
+    } else {
+      await this.database.exportStandaloneCopy(targetPaths.databasePath);
+      const oldBackupDir = path.resolve(this.database.backupDirectory);
+      if (
+        fs.existsSync(oldBackupDir) &&
+        !samePath(oldBackupDir, targetPaths.backupDirectory)
+      ) {
+        for (const item of fs.readdirSync(oldBackupDir, {
+          withFileTypes: true,
+        })) {
+          if (!item.isFile() || !item.name.toLocaleLowerCase().endsWith(".db")) {
+            continue;
+          }
+          const src = path.join(oldBackupDir, item.name);
+          const dst = path.join(targetPaths.backupDirectory, item.name);
+          if (!fs.existsSync(dst)) {
+            fs.copyFileSync(src, dst);
+            copiedBackups += 1;
+          }
+        }
+      }
+    }
+
+    const nextDatabase = new DiaryDatabase(targetPaths);
+    try {
+      const integrity = nextDatabase.integrityCheck(true);
+      if (integrity !== "ok") {
+        throw new Error(`DATABASE_INTEGRITY_FAILED: ${integrity}`);
+      }
+    } catch (error) {
+      nextDatabase.close();
+      throw error;
+    }
+
+    const previousDatabase = this.database;
+    this.database = nextDatabase;
+    this.currentPaths = targetPaths;
+    this.defaultDatabasePath = path.resolve(targetPaths.databasePath);
+    previousDatabase.close();
+    this.onDatabaseChanged?.(targetPaths.databasePath);
+
+    return {
+      health: this.getHealth(),
+      migrated: !hasExistingTargetDb,
+      dataRoot: resolvedRoot,
+      copiedBackups,
+    };
   }
 
   async restoreFromBackupFile(
@@ -264,6 +355,16 @@ function removeSidecarFiles(databasePath: string): void {
     } catch {
       // ignore
     }
+  }
+}
+
+function verifyDirectoryWritable(directory: string): void {
+  const probe = path.join(directory, `.mori-write-check-${process.pid}.tmp`);
+  try {
+    fs.writeFileSync(probe, "ok", "utf8");
+    fs.unlinkSync(probe);
+  } catch {
+    throw new Error("DATABASE_DIRECTORY_READ_ONLY");
   }
 }
 

@@ -40,6 +40,7 @@ const zhMessages = {
     statusSummary: (count: number, journalMode: string) =>
       `${fmtNum(count, "zh-CN")} 篇 · ${journalMode}`,
     statusOffline: "本机离线存储",
+    updateAvailablePill: (version: string) => `发现新版本 v${version}`,
   },
   calendar: {
     regionLabel: "日历",
@@ -299,11 +300,36 @@ const zhMessages = {
     groupDatabase: "当前数据库与隐私边界",
     dbMeta: (schema: number, count: number, mode: string) =>
       `Schema v${schema} · ${fmtNum(count, "zh-CN")} 篇 · ${mode}`,
+    openDataFolder: "打开数据文件夹",
+    changeDataFolder: "更改 / 迁移目录",
     switchDb: "切换数据库",
     backToDefaultDb: "切回默认库",
+    groupUpdates: "软件更新",
+    autoCheckUpdatesTitle: "启动时自动检查 GitHub 新版本",
+    autoCheckUpdatesDesc:
+      "仅拉取 GitHub Releases 版本清单，绝不上传任何日记数据或设备信息",
+    currentVersionLabel: (version: string, edition: string) =>
+      `当前版本 v${version}（${edition === "installer" ? "安装版" : edition === "portable" ? "便携版" : "开发 / 网页模式"}）`,
+    updateIdle: "点击右侧按钮检查 GitHub 是否有新版本",
+    updateChecking: "正在检查 GitHub Releases…",
+    updateUpToDate: (version: string) => `已是最新版本（v${version}）`,
+    updateAvailable: (version: string) => `发现新版本 v${version}`,
+    updateDownloading: (percent: number | null) =>
+      percent !== null ? `正在下载更新并校验 SHA-256（${percent}%）…` : "正在下载更新…",
+    updateDownloadedInstaller: (version: string) =>
+      `v${version} 安装包已下载并通过 SHA-256 校验`,
+    updateDownloadedPortable: (version: string) =>
+      `v${version} 便携版已下载并通过 SHA-256 校验`,
+    updateError: (err: string) => `检查或下载更新失败：${err}`,
+    checkUpdatesBtn: "检查更新",
+    checkingUpdatesBtn: "检查中…",
+    downloadUpdateBtn: "下载更新",
+    installUpdateBtn: "退出并启动安装",
+    revealPortableBtn: "在文件夹中查看",
+    openReleasesBtn: "前往 Releases",
     privacyLead: "安全边界说明：",
     privacyBodyBeforeCode:
-      "Mori 完全离线运行、零联网上传；当前 SQLite 数据库为本地明文文件，拥有本机系统账户或磁盘访问权限的人可直接读取 ",
+      "Mori 日记内容零上传（仅当开启自动更新或手动检查更新时请求 GitHub Releases 版本清单）；当前 SQLite 数据库为本地明文文件，拥有本机系统账户或磁盘访问权限的人可直接读取 ",
     privacyBodyAfterCode:
       "。请结合系统账户锁屏、BitLocker / 磁盘加密与定期异地备份保护隐私。",
   },
@@ -411,6 +437,23 @@ const zhMessages = {
     openDbUnavailable: "当前运行模式不支持打开外部数据库文件",
     openedDb: (dbPath: string) => `已打开数据库：${dbPath}`,
     openDbFailed: "打开数据库失败",
+    openFolderUnavailable: "当前运行模式不支持打开本地文件夹",
+    openFolderFailed: "打开数据文件夹失败",
+    changeDirUnavailable: "更换数据目录需要在桌面版中操作",
+    changeDirTitle: "更改 / 迁移日记数据目录",
+    changeDirMessage:
+      "请选择新的目标文件夹（不要选在程序安装目录内）。若目标目录为空，系统会安全复制当前数据库与全部快照并校验完整性，同时保留原文件夹作为兜底备份。",
+    changeDirConfirm: "选择目录",
+    changeDirBlockedInstallDir:
+      "不能选择程序安装目录内部作为数据目录（防止升级或卸载误删），请另选一个独立文件夹。",
+    changeDirMigrated: (dir: string, backups: number) =>
+      `已安全迁移数据库${backups > 0 ? `与 ${backups} 份快照` : ""}至：${dir}（原目录已保留）`,
+    changeDirSwitched: (dir: string) => `已切换到已有日记数据目录：${dir}`,
+    changeDirFailed: (msg?: string) =>
+      msg ? `更改数据目录失败：${msg}` : "更改数据目录失败",
+    updateLaunchingInstaller: "已保存当前草稿，正在启动新版安装程序…",
+    updateRevealedPortable: "已在资源管理器中定位新版便携程序",
+    updateInstallFailed: "启动更新失败，可点击「前往 Releases」手动下载",
     backToDefaultDb: "已切回默认数据库",
     backToDefaultDbFailed: "切回默认数据库失败",
     renameTagTitle: (tag: string) => `重命名标签 #${tag}`,
@@ -474,6 +517,7 @@ const enMessages: AppMessages = {
     statusSummary: (count: number, journalMode: string) =>
       `${fmtNum(count, "en")} ${count === 1 ? "entry" : "entries"} · ${journalMode}`,
     statusOffline: "Local offline storage",
+    updateAvailablePill: (version: string) => `Update v${version} available`,
   },
   calendar: {
     regionLabel: "Calendar",
@@ -753,11 +797,38 @@ const enMessages: AppMessages = {
     groupDatabase: "Database & Privacy Boundary",
     dbMeta: (schema: number, count: number, mode: string) =>
       `Schema v${schema} · ${fmtNum(count, "en")} ${count === 1 ? "entry" : "entries"} · ${mode}`,
+    openDataFolder: "Open Data Folder",
+    changeDataFolder: "Change / Migrate Folder",
     switchDb: "Switch Database",
     backToDefaultDb: "Default DB",
+    groupUpdates: "Software Updates",
+    autoCheckUpdatesTitle: "Automatically check GitHub for updates on startup",
+    autoCheckUpdatesDesc:
+      "Only fetches the GitHub Releases manifest; never sends diary data or telemetry",
+    currentVersionLabel: (version: string, edition: string) =>
+      `Current version v${version} (${edition === "installer" ? "Installer" : edition === "portable" ? "Portable" : "Web / Dev"})`,
+    updateIdle: "Click Check for Updates to query GitHub Releases",
+    updateChecking: "Checking GitHub Releases…",
+    updateUpToDate: (version: string) => `You're up to date (v${version})`,
+    updateAvailable: (version: string) => `New version v${version} is available`,
+    updateDownloading: (percent: number | null) =>
+      percent !== null
+        ? `Downloading & verifying SHA-256 (${percent}%)…`
+        : "Downloading update…",
+    updateDownloadedInstaller: (version: string) =>
+      `v${version} installer downloaded and SHA-256 verified`,
+    updateDownloadedPortable: (version: string) =>
+      `v${version} portable build downloaded and SHA-256 verified`,
+    updateError: (err: string) => `Update check or download failed: ${err}`,
+    checkUpdatesBtn: "Check for Updates",
+    checkingUpdatesBtn: "Checking…",
+    downloadUpdateBtn: "Download Update",
+    installUpdateBtn: "Quit & Install",
+    revealPortableBtn: "Show in Folder",
+    openReleasesBtn: "Open Releases",
     privacyLead: "Privacy boundary: ",
     privacyBodyBeforeCode:
-      "Mori runs completely offline with zero network uploads. Your SQLite database is stored as a standard plaintext file, so anyone with OS user or disk access can read ",
+      "Your diary entries never leave your machine (only GitHub Releases manifest requests happen when update checks are enabled or triggered manually). Your SQLite database is stored as a standard plaintext file, so anyone with OS user or disk access can read ",
     privacyBodyAfterCode:
       ". Use OS screen lock, full-disk encryption (BitLocker / FileVault), and periodic off-site backups to protect sensitive journals.",
   },
@@ -866,6 +937,23 @@ const enMessages: AppMessages = {
     openDbUnavailable: "Switching database files requires the desktop app",
     openedDb: (dbPath: string) => `Opened database: ${dbPath}`,
     openDbFailed: "Failed to open database",
+    openFolderUnavailable: "Opening local folders requires the desktop app",
+    openFolderFailed: "Failed to open data folder",
+    changeDirUnavailable: "Changing the data folder requires the desktop app",
+    changeDirTitle: "Change / Migrate Diary Data Folder",
+    changeDirMessage:
+      "Choose a new folder outside the app install directory. If the folder is empty, MoriDiary will safely copy and verify your database and snapshots while keeping the original folder intact.",
+    changeDirConfirm: "Choose Folder",
+    changeDirBlockedInstallDir:
+      "Cannot place diary data inside the app install directory (to protect against uninstall/upgrade wipes). Please choose another folder.",
+    changeDirMigrated: (dir: string, backups: number) =>
+      `Safely migrated database${backups > 0 ? ` and ${backups} snapshots` : ""} to: ${dir} (original kept)`,
+    changeDirSwitched: (dir: string) => `Switched to existing diary folder: ${dir}`,
+    changeDirFailed: (msg?: string) =>
+      msg ? `Failed to change data folder: ${msg}` : "Failed to change data folder",
+    updateLaunchingInstaller: "Draft saved — launching the new installer…",
+    updateRevealedPortable: "Opened downloaded portable executable in Explorer",
+    updateInstallFailed: "Could not launch update. Use \"Open Releases\" to download manually.",
     backToDefaultDb: "Switched back to default database",
     backToDefaultDbFailed: "Failed to switch back to default database",
     renameTagTitle: (tag: string) => `Rename tag #${tag}`,

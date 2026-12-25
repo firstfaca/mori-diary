@@ -23,6 +23,7 @@ import {
 import { DiaryDatabase } from "./database.js";
 import {
   DatabaseManager,
+  type DataDirectoryMigrationResult,
   type DatabaseHealth,
 } from "./databaseManager.js";
 import {
@@ -30,6 +31,16 @@ import {
   renderEntriesToPrintHtml,
   type ExportFileFormat,
 } from "./exporter.js";
+import type { AppUpdater } from "./updater.js";
+
+export interface ChangeDataDirectoryResult {
+  cancelled: boolean;
+  migrated?: boolean;
+  dataRoot?: string;
+  copiedBackups?: number;
+  storage?: DataDirectoryMigrationResult["health"]["storage"];
+  integrity?: string;
+}
 
 export interface ExportDirectoryResult {
   cancelled: boolean;
@@ -52,7 +63,12 @@ export interface ServerOptions {
   authToken?: string;
   allowedOrigins?: string[];
   isDesktop?: boolean;
+  updater?: AppUpdater;
   openDatabaseDialog?: () => Promise<DatabaseHealth | null>;
+  openDataFolderDialog?: () => Promise<{ opened: boolean; directory: string }>;
+  changeDataDirectoryDialog?: () => Promise<ChangeDataDirectoryResult>;
+  installDownloadedUpdate?: () => Promise<{ started: boolean; action: "installer" | "reveal" | "releases" }>;
+  openReleasesPage?: () => Promise<{ opened: boolean; url: string }>;
   exportDirectoryDialog?: (
     format: ExportFileFormat,
   ) => Promise<ExportDirectoryResult>;
@@ -231,6 +247,71 @@ async function handleApi(
       cancelled: false,
       ...databaseSource.openDefaultDatabase(),
     });
+    return;
+  }
+
+  if (method === "POST" && url.pathname === "/api/storage/open-folder") {
+    if (!options.openDataFolderDialog) {
+      sendJson(response, 404, { error: "OPEN_FOLDER_UNAVAILABLE" });
+      return;
+    }
+    sendJson(response, 200, await options.openDataFolderDialog());
+    return;
+  }
+
+  if (method === "POST" && url.pathname === "/api/storage/change-directory") {
+    if (!options.changeDataDirectoryDialog) {
+      sendJson(response, 404, { error: "CHANGE_DIRECTORY_UNAVAILABLE" });
+      return;
+    }
+    sendJson(response, 200, await options.changeDataDirectoryDialog());
+    return;
+  }
+
+  if (method === "GET" && url.pathname === "/api/updates/status") {
+    if (!options.updater) {
+      sendJson(response, 404, { error: "UPDATER_UNAVAILABLE" });
+      return;
+    }
+    sendJson(response, 200, { update: options.updater.getStatus() });
+    return;
+  }
+
+  if (method === "POST" && url.pathname === "/api/updates/check") {
+    if (!options.updater) {
+      sendJson(response, 404, { error: "UPDATER_UNAVAILABLE" });
+      return;
+    }
+    const status = await options.updater.checkForUpdates();
+    sendJson(response, 200, { update: status });
+    return;
+  }
+
+  if (method === "POST" && url.pathname === "/api/updates/download") {
+    if (!options.updater) {
+      sendJson(response, 404, { error: "UPDATER_UNAVAILABLE" });
+      return;
+    }
+    const status = options.updater.startDownload();
+    sendJson(response, 200, { update: status });
+    return;
+  }
+
+  if (method === "POST" && url.pathname === "/api/updates/install") {
+    if (!options.installDownloadedUpdate) {
+      sendJson(response, 404, { error: "UPDATE_INSTALL_UNAVAILABLE" });
+      return;
+    }
+    sendJson(response, 200, await options.installDownloadedUpdate());
+    return;
+  }
+
+  if (method === "POST" && url.pathname === "/api/updates/open-releases") {
+    if (!options.openReleasesPage) {
+      sendJson(response, 404, { error: "OPEN_RELEASES_UNAVAILABLE" });
+      return;
+    }
+    sendJson(response, 200, await options.openReleasesPage());
     return;
   }
 

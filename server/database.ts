@@ -959,19 +959,11 @@ export class DiaryDatabase {
     return backups.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
-  async createBackup(reason = "manual"): Promise<string> {
-    fs.mkdirSync(this.backupDirectory, { recursive: true });
+  async exportStandaloneCopy(finalPath: string): Promise<string> {
+    const resolvedTarget = path.resolve(finalPath);
+    fs.mkdirSync(path.dirname(resolvedTarget), { recursive: true });
     this.db.pragma("wal_checkpoint(PASSIVE)");
-    const timestamp = new Date()
-      .toISOString()
-      .replaceAll(":", "-")
-      .replace(".", "-");
-    const safeReason = reason.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 32);
-    const finalPath = path.join(
-      this.backupDirectory,
-      `mori-${timestamp}-${safeReason}.db`,
-    );
-    const temporaryPath = `${finalPath}.${process.pid}.tmp`;
+    const temporaryPath = `${resolvedTarget}.${process.pid}.tmp`;
     try {
       await this.db.backup(temporaryPath);
 
@@ -990,13 +982,27 @@ export class DiaryDatabase {
         backupDb.close();
       }
       removeSqliteSidecars(temporaryPath);
-      fs.renameSync(temporaryPath, finalPath);
-      return finalPath;
+      fs.renameSync(temporaryPath, resolvedTarget);
+      return resolvedTarget;
     } catch (error) {
       safeUnlink(temporaryPath);
       removeSqliteSidecars(temporaryPath);
       throw error;
     }
+  }
+
+  async createBackup(reason = "manual"): Promise<string> {
+    fs.mkdirSync(this.backupDirectory, { recursive: true });
+    const timestamp = new Date()
+      .toISOString()
+      .replaceAll(":", "-")
+      .replace(".", "-");
+    const safeReason = reason.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 32);
+    const finalPath = path.join(
+      this.backupDirectory,
+      `mori-${timestamp}-${safeReason}.db`,
+    );
+    return this.exportStandaloneCopy(finalPath);
   }
 
   async ensureDailyBackup(

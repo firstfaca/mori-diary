@@ -142,6 +142,7 @@ export const appSettingsSchema = z.object({
   autoBackupEnabled: z.boolean().default(true),
   autoBackupRetentionDays: z.number().int().min(3).max(90).default(14),
   autoAppendTimestamp: z.boolean().default(false),
+  autoCheckUpdates: z.boolean().default(true),
 });
 
 export type AppSettings = z.infer<typeof appSettingsSchema>;
@@ -212,6 +213,46 @@ export interface StorageInfo {
   entryCount: number;
   journalMode: string;
   isDefaultDatabase?: boolean;
+}
+
+export const releaseManifestAssetSchema = z.object({
+  fileName: z.string().min(1),
+  sha256: z.string().regex(/^[a-fA-F0-9]{64}$/),
+  url: z.string().url(),
+  sizeBytes: z.number().int().nonnegative().optional(),
+});
+
+export type ReleaseManifestAsset = z.infer<typeof releaseManifestAssetSchema>;
+
+export const releaseManifestSchema = z.object({
+  version: z.string().min(1),
+  tag: z.string().min(1),
+  publishedAt: z.string().optional(),
+  notesUrl: z.string().url(),
+  installer: releaseManifestAssetSchema.optional(),
+  portable: releaseManifestAssetSchema.optional(),
+});
+
+export type ReleaseManifest = z.infer<typeof releaseManifestSchema>;
+
+export interface UpdateStatus {
+  currentVersion: string;
+  edition: "installer" | "portable" | "web";
+  state:
+    | "idle"
+    | "checking"
+    | "available"
+    | "up-to-date"
+    | "downloading"
+    | "downloaded"
+    | "error";
+  latestVersion: string | null;
+  releaseUrl: string | null;
+  publishedAt: string | null;
+  downloadPercent: number | null;
+  downloadedFilePath: string | null;
+  error: string | null;
+  lastCheckedAt: string | null;
 }
 
 export const diaryStatisticsRangeSchema = z.object({

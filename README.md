@@ -55,8 +55,9 @@ No accounts, no cloud sync, no telemetry — all of your entries live in a singl
 Go to the [Releases](https://github.com/firstfaca/mori-diary/releases) page and choose either Windows build (no Node.js required):
 
 - **Installer (`MoriDiary-x.x.x-setup.exe`, recommended for daily desktop use)**
-  - Standard guided Windows installer with custom install path, Start Menu & Desktop shortcuts, and uninstaller.
-  - Your data is stored safely outside the install folder at `%APPDATA%\Mori Diary\data\mori.db` and `%APPDATA%\Mori Diary\backups\`, so upgrades or uninstalls never delete your diary.
+  - Guided Windows installer (`MoriDiary`, no spaces in paths) with custom install location, custom **Diary Data Folder** wizard step (defaults to `Documents\MoriDiary`, never hidden in `%APPDATA%`), Start Menu & Desktop shortcuts, and uninstaller.
+  - Your data stays outside the install folder and is **never deleted during upgrades or uninstalls**; you can also open or safely migrate the data folder anytime in **Preferences & Storage**.
+  - Built-in **auto & manual update checks** against GitHub Releases with SHA-256 verification (toggleable anytime in Settings).
 - **Portable (`MoriDiary-x.x.x-portable.exe`)**
   - Place it in any folder (or USB drive) and double-click to launch directly.
   - Your data is stored right alongside the executable:
@@ -183,7 +184,7 @@ scripts/          Local dev runner & Windows portable packaging scripts
 
 ## Privacy & Security Boundaries
 
-- **100% Offline**: Makes zero outbound network requests and contains no analytics, telemetry, or third-party trackers.
+- **Local-First & Zero Telemetry**: Your diary entries never leave your machine and the app contains no analytics or trackers. Optional update checks (toggleable in Settings) only fetch the public GitHub Releases manifest (`release-manifest.json`) to compare version numbers and SHA-256 checksums.
 - **Local Loopback Isolation**: The local HTTP server binds strictly to `127.0.0.1`, validates `Host` (mitigating DNS rebinding) and exact-port `Origin` headers; the Electron desktop build additionally enforces a high-entropy `X-Mori-Token` session token and blocks external navigation.
 - **Plaintext Storage Disclosure**: For long-term durability and zero vendor lock-in, `mori.db` is stored as a standard unencrypted SQLite database. Anyone with OS user-level or raw disk access can read the file; if you need encryption at rest, store your diary directory inside an OS-encrypted volume (e.g., BitLocker, FileVault, or VeraCrypt).
 

@@ -1,8 +1,26 @@
 // @vitest-environment node
 
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
-import { resolveDesktopRoot } from "./desktopPaths.js";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  isPathInsideDirectory,
+  readConfiguredDataRoot,
+  resolveDesktopRoot,
+  writeConfiguredDataRoot,
+} from "./desktopPaths.js";
+
+const tempDirs: string[] = [];
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir && fs.existsSync(dir)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
 
 describe("desktop data paths", () => {
   it("honors MORI_DATA_DIR override above all other modes", () => {
@@ -11,10 +29,12 @@ describe("desktop data paths", () => {
     expect(
       resolveDesktopRoot({
         isPackaged: true,
-        executablePath: path.resolve("Program Files", "Mori", "MoriDiary.exe"),
+        executablePath: path.resolve("Program Files", "MoriDiary", "MoriDiary.exe"),
         workingDirectory: path.resolve("system"),
         portableExecutableDirectory: path.resolve("portable", "diary"),
-        userDataDirectory: path.resolve("Users", "demo", "AppData", "Roaming", "Mori Diary"),
+        configuredDataDirectory: path.resolve("configured", "diary"),
+        documentsDirectory: path.resolve("Users", "demo", "Documents"),
+        userDataDirectory: path.resolve("Users", "demo", "AppData", "Roaming", "MoriDiary"),
         overrideDataDirectory: customDir,
       }),
     ).toBe(customDir);
@@ -29,7 +49,8 @@ describe("desktop data paths", () => {
         isPackaged: false,
         executablePath,
         workingDirectory,
-        userDataDirectory: path.resolve("Users", "demo", "AppData", "Roaming", "Mori Diary"),
+        configuredDataDirectory: path.resolve("configured", "diary"),
+        documentsDirectory: path.resolve("Users", "demo", "Documents"),
       }),
     ).toBe(workingDirectory);
   });
@@ -43,27 +64,53 @@ describe("desktop data paths", () => {
         executablePath: path.resolve("temp", "runtime", "MoriDiary.exe"),
         workingDirectory: path.resolve("system"),
         portableExecutableDirectory: portableDir,
-        userDataDirectory: path.resolve("Users", "demo", "AppData", "Roaming", "Mori Diary"),
+        configuredDataDirectory: path.resolve("configured", "diary"),
+        documentsDirectory: path.resolve("Users", "demo", "Documents"),
       }),
     ).toBe(portableDir);
   });
 
-  it("uses userDataDirectory for installed NSIS builds so upgrades and uninstalls never wipe data", () => {
-    const userDataDir = path.resolve("Users", "demo", "AppData", "Roaming", "Mori Diary");
+  it("uses configuredDataDirectory from installer or settings for installed builds", () => {
+    const chosenDir = path.resolve("D_drive", "MyDiary");
 
     expect(
       resolveDesktopRoot({
         isPackaged: true,
-        executablePath: path.resolve("Program Files", "Mori Diary", "Mori Diary.exe"),
+        executablePath: path.resolve("MoriDiary", "MoriDiary.exe"),
+        workingDirectory: path.resolve("system"),
+        configuredDataDirectory: chosenDir,
+        documentsDirectory: path.resolve("Users", "demo", "Documents"),
+        userDataDirectory: path.resolve("Users", "demo", "AppData", "Roaming", "MoriDiary"),
+      }),
+    ).toBe(chosenDir);
+  });
+
+  it("defaults installed builds to Documents/MoriDiary when no custom directory is set", () => {
+    const docsDir = path.resolve("Users", "demo", "Documents");
+
+    expect(
+      resolveDesktopRoot({
+        isPackaged: true,
+        executablePath: path.resolve("MoriDiary", "MoriDiary.exe"),
+        workingDirectory: path.resolve("system"),
+        documentsDirectory: docsDir,
+        userDataDirectory: path.resolve("Users", "demo", "AppData", "Roaming", "MoriDiary"),
+      }),
+    ).toBe(path.join(docsDir, "MoriDiary"));
+  });
+
+  it("falls back to userDataDirectory then executable directory", () => {
+    const userDataDir = path.resolve("Users", "demo", "AppData", "Roaming", "MoriDiary");
+    expect(
+      resolveDesktopRoot({
+        isPackaged: true,
+        executablePath: path.resolve("apps", "mori", "MoriDiary.exe"),
         workingDirectory: path.resolve("system"),
         userDataDirectory: userDataDir,
       }),
     ).toBe(userDataDir);
-  });
 
-  it("falls back to the executable directory when neither portable nor userData dir is provided", () => {
     const appDir = path.resolve("apps", "mori");
-
     expect(
       resolveDesktopRoot({
         isPackaged: true,
@@ -71,5 +118,27 @@ describe("desktop data paths", () => {
         workingDirectory: path.resolve("system"),
       }),
     ).toBe(appDir);
+  });
+
+  it("reads and writes Unicode DataDir in storage.ini (UTF-16LE and UTF-8)", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mori-ini-"));
+    tempDirs.push(tmp);
+    const iniPath = path.join(tmp, "storage.ini");
+    const unicodeTarget = path.join(tmp, "我的日记", "MoriData");
+
+    writeConfiguredDataRoot(iniPath, unicodeTarget);
+    expect(readConfiguredDataRoot(iniPath)).toBe(path.resolve(unicodeTarget));
+
+    // Also supports plain UTF-8 storage.ini
+    const utf8IniPath = path.join(tmp, "storage-utf8.ini");
+    fs.writeFileSync(utf8IniPath, `[MoriDiary]\nDataDir=${unicodeTarget}\n`, "utf8");
+    expect(readConfiguredDataRoot(utf8IniPath)).toBe(path.resolve(unicodeTarget));
+  });
+
+  it("detects when a target path is inside or equal to the install directory", () => {
+    const installDir = path.resolve("apps", "MoriDiary");
+    expect(isPathInsideDirectory(installDir, installDir)).toBe(true);
+    expect(isPathInsideDirectory(path.join(installDir, "data"), installDir)).toBe(true);
+    expect(isPathInsideDirectory(path.resolve("apps", "MoriDiaryData"), installDir)).toBe(false);
   });
 });

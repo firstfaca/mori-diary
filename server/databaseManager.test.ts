@@ -104,4 +104,40 @@ describe("DatabaseManager", () => {
       manager.restoreFromBackupFile("../data/mori.db"),
     ).rejects.toThrow("INVALID_BACKUP_FILENAME");
   });
+
+  it("migrates database and backups to a new data root while keeping original untouched", async () => {
+    const oldDbPath = manager.current.databasePath;
+    manager.current.create(entry("first", "2026-06-10"));
+    manager.current.create(entry("second", "2026-06-11"));
+    const snapshotPath = await manager.current.createBackup("manual");
+    const snapshotName = path.basename(snapshotPath);
+
+    const newRoot = path.join(temporaryRoot, "custom-visible-dir");
+    const result = await manager.migrateToDirectory(newRoot);
+
+    expect(result.migrated).toBe(true);
+    expect(result.copiedBackups).toBe(1);
+    expect(result.health.integrity).toBe("ok");
+    expect(result.health.storage.isDefaultDatabase).toBe(true);
+    expect(result.health.storage.databasePath).toBe(
+      path.join(newRoot, "data", "mori.db"),
+    );
+    expect(fs.existsSync(path.join(newRoot, "backups", snapshotName))).toBe(true);
+    // Original database remains untouched as fallback
+    expect(fs.existsSync(oldDbPath)).toBe(true);
+    expect(manager.current.list()).toHaveLength(2);
+  });
+
+  it("switches to an existing Mori data folder without overwriting its entries", async () => {
+    manager.current.create(entry("old-root", "2026-06-10"));
+
+    const existingRoot = path.join(temporaryRoot, "existing-root");
+    const existingManager = new DatabaseManager(resolveStoragePaths(existingRoot));
+    existingManager.current.create(entry("preexisting", "2026-07-01"));
+    existingManager.close();
+
+    const result = await manager.migrateToDirectory(existingRoot);
+    expect(result.migrated).toBe(false);
+    expect(manager.current.list().map((item) => item.id)).toEqual(["preexisting"]);
+  });
 });

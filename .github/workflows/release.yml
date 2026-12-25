@@ -33,22 +33,50 @@ jobs:
       - name: Package Windows installer and portable executable
         run: npm run package:windows
 
-      - name: Generate SHA-256 checksums
+      - name: Generate SHA-256 checksums and release manifest
         shell: pwsh
         run: |
-          $artifacts = @(
-            Get-ChildItem -Path release -Filter "MoriDiary-*-setup.exe"
-            Get-ChildItem -Path release -Filter "MoriDiary-*-portable.exe"
-          ) | Sort-Object Name
-          if ($artifacts.Count -lt 2) {
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          $version = $pkg.version
+          $tag = if ($env:GITHUB_REF_NAME -like "v*") { $env:GITHUB_REF_NAME } else { "v$version" }
+          $repo = $env:GITHUB_REPOSITORY
+
+          $setup = Get-ChildItem -Path release -Filter "MoriDiary-*-setup.exe" | Select-Object -First 1
+          $portable = Get-ChildItem -Path release -Filter "MoriDiary-*-portable.exe" | Select-Object -First 1
+          if (-not $setup -or -not $portable) {
             throw "Expected both setup.exe and portable.exe in release/"
           }
-          $lines = foreach ($file in $artifacts) {
-            $hash = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$hash  $($file.Name)"
+
+          $setupHash = (Get-FileHash -Path $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $portableHash = (Get-FileHash -Path $portable.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          @(
+            "$portableHash  $($portable.Name)"
+            "$setupHash  $($setup.Name)"
+          ) | Out-File -FilePath release/SHA256SUMS.txt -Encoding ascii
+
+          $manifest = [ordered]@{
+            version     = $version
+            tag         = $tag
+            publishedAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            notesUrl    = "https://github.com/$repo/releases/tag/$tag"
+            installer   = [ordered]@{
+              fileName  = $setup.Name
+              sha256    = $setupHash
+              sizeBytes = [int64]$setup.Length
+              url       = "https://github.com/$repo/releases/download/$tag/$($setup.Name)"
+            }
+            portable    = [ordered]@{
+              fileName  = $portable.Name
+              sha256    = $portableHash
+              sizeBytes = [int64]$portable.Length
+              url       = "https://github.com/$repo/releases/download/$tag/$($portable.Name)"
+            }
           }
-          $lines | Out-File -FilePath release/SHA256SUMS.txt -Encoding ascii
+          $manifest | ConvertTo-Json -Depth 4 | Out-File -FilePath release/release-manifest.json -Encoding utf8
+
           Get-Content release/SHA256SUMS.txt
+          Get-Content release/release-manifest.json
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
@@ -57,6 +85,7 @@ jobs:
           path: |
             release/MoriDiary-*-setup.exe
             release/MoriDiary-*-portable.exe
+            release/release-manifest.json
             release/SHA256SUMS.txt
           retention-days: 14
 
@@ -68,4 +97,5 @@ jobs:
           files: |
             release/MoriDiary-*-setup.exe
             release/MoriDiary-*-portable.exe
+            release/release-manifest.json
             release/SHA256SUMS.txt

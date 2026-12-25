@@ -12,6 +12,7 @@ import {
   Pencil,
   Plus,
   Settings,
+  Sparkles,
   Sun,
   Tag,
   Trash2,
@@ -41,6 +42,7 @@ interface SidebarProps {
   availableYears: number[];
   effectiveTheme: "light" | "dark";
   storageInfo: StorageInfo | null;
+  availableUpdateVersion?: string | null;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onViewChange: (view: AppView) => void;
@@ -73,6 +75,7 @@ export const Sidebar = memo(function Sidebar({
   availableYears,
   effectiveTheme,
   storageInfo,
+  availableUpdateVersion,
   mobileOpen,
   onCloseMobile,
   onViewChange,
@@ -353,6 +356,19 @@ export const Sidebar = memo(function Sidebar({
               <span>{t.sidebar.switchLanguageLabel}</span>
             </button>
           </div>
+          {availableUpdateVersion && (
+            <button
+              type="button"
+              className="sidebar__update-pill"
+              onClick={() => {
+                onCloseMobile();
+                onOpenSettings();
+              }}
+            >
+              <Sparkles size={13} />
+              <span>{t.sidebar.updateAvailablePill(availableUpdateVersion)}</span>
+            </button>
+          )}
           <p className="sidebar__status">
             <span>
               {storageInfo

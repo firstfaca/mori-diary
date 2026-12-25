@@ -15,6 +15,7 @@ import type {
   PdfExportRequest,
   StorageInfo,
   SummaryQuery,
+  UpdateStatus,
 } from "../domain/diary";
 import {
   appSettingsSchema,
@@ -114,6 +115,57 @@ const exportPdfResponseSchema = z.object({
   filePath: z.string().optional(),
   html: z.string().optional(),
 });
+const openFolderResponseSchema = z.object({
+  opened: z.boolean(),
+  directory: z.string(),
+});
+const changeDataDirectoryResponseSchema = z.object({
+  cancelled: z.boolean(),
+  migrated: z.boolean().optional(),
+  dataRoot: z.string().optional(),
+  copiedBackups: z.number().int().nonnegative().optional(),
+  integrity: z.string().optional(),
+  storage: storageInfoSchema.optional(),
+});
+const updateStatusSchema = z.object({
+  currentVersion: z.string(),
+  edition: z.enum(["installer", "portable", "web"]),
+  state: z.enum([
+    "idle",
+    "checking",
+    "available",
+    "up-to-date",
+    "downloading",
+    "downloaded",
+    "error",
+  ]),
+  latestVersion: z.string().nullable(),
+  releaseUrl: z.string().nullable(),
+  publishedAt: z.string().nullable(),
+  downloadPercent: z.number().nullable(),
+  downloadedFilePath: z.string().nullable(),
+  error: z.string().nullable(),
+  lastCheckedAt: z.string().nullable(),
+});
+const updateResponseSchema = z.object({
+  update: updateStatusSchema,
+});
+const installUpdateResponseSchema = z.object({
+  started: z.boolean(),
+  action: z.enum(["installer", "reveal", "releases"]),
+});
+const openReleasesResponseSchema = z.object({
+  opened: z.boolean(),
+  url: z.string(),
+});
+
+export interface ChangeDataDirectoryResponse {
+  cancelled: boolean;
+  migrated?: boolean;
+  dataRoot?: string;
+  copiedBackups?: number;
+  info?: RuntimeStorageInfo;
+}
 
 export interface RuntimeStorageInfo extends StorageInfo {
   integrity: string;
@@ -164,6 +216,16 @@ export interface AppRepository extends DiaryRepository {
   getStatistics(range?: DiaryStatisticsRange): Promise<DiaryStatistics>;
   openDatabase?(): Promise<RuntimeStorageInfo | null>;
   openDefaultDatabase?(): Promise<RuntimeStorageInfo>;
+  openDataFolder?(): Promise<{ opened: boolean; directory: string }>;
+  changeDataDirectory?(): Promise<ChangeDataDirectoryResponse>;
+  getUpdateStatus?(): Promise<UpdateStatus>;
+  checkForUpdates?(): Promise<UpdateStatus>;
+  downloadUpdate?(): Promise<UpdateStatus>;
+  installUpdate?(): Promise<{
+    started: boolean;
+    action: "installer" | "reveal" | "releases";
+  }>;
+  openReleasesPage?(): Promise<{ opened: boolean; url: string }>;
   saveKeepalive?(draft: EntryDraft): Promise<void>;
   createKeepalive?(entry: DiaryEntry): Promise<void>;
 }
@@ -463,6 +525,82 @@ export class ApiDiaryRepository implements AppRepository {
       throw new Error("DATABASE_OPEN_CANCELLED");
     }
     return { ...response.storage, integrity: response.integrity };
+  }
+
+  async openDataFolder(): Promise<{ opened: boolean; directory: string }> {
+    return openFolderResponseSchema.parse(
+      await request("/api/storage/open-folder", {
+        method: "POST",
+        body: "{}",
+      }),
+    );
+  }
+
+  async changeDataDirectory(): Promise<ChangeDataDirectoryResponse> {
+    const response = changeDataDirectoryResponseSchema.parse(
+      await request("/api/storage/change-directory", {
+        method: "POST",
+        body: "{}",
+      }),
+    );
+    if (response.cancelled || !response.storage) {
+      return { cancelled: true };
+    }
+    return {
+      cancelled: false,
+      migrated: response.migrated,
+      dataRoot: response.dataRoot,
+      copiedBackups: response.copiedBackups,
+      info: {
+        ...response.storage,
+        integrity: response.integrity ?? "ok",
+        isDesktop: true,
+      },
+    };
+  }
+
+  async getUpdateStatus(): Promise<UpdateStatus> {
+    return updateResponseSchema.parse(await request("/api/updates/status"))
+      .update;
+  }
+
+  async checkForUpdates(): Promise<UpdateStatus> {
+    return updateResponseSchema.parse(
+      await request("/api/updates/check", {
+        method: "POST",
+        body: "{}",
+      }),
+    ).update;
+  }
+
+  async downloadUpdate(): Promise<UpdateStatus> {
+    return updateResponseSchema.parse(
+      await request("/api/updates/download", {
+        method: "POST",
+        body: "{}",
+      }),
+    ).update;
+  }
+
+  async installUpdate(): Promise<{
+    started: boolean;
+    action: "installer" | "reveal" | "releases";
+  }> {
+    return installUpdateResponseSchema.parse(
+      await request("/api/updates/install", {
+        method: "POST",
+        body: "{}",
+      }),
+    );
+  }
+
+  async openReleasesPage(): Promise<{ opened: boolean; url: string }> {
+    return openReleasesResponseSchema.parse(
+      await request("/api/updates/open-releases", {
+        method: "POST",
+        body: "{}",
+      }),
+    );
   }
 }
 

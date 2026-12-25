@@ -61,6 +61,12 @@ export function prepareDesktopPackage(
     path.join(appDirectory, "server-dist"),
     { recursive: true },
   );
+  const buildResourcesDir = path.join(root, "build");
+  if (fs.existsSync(buildResourcesDir)) {
+    fs.cpSync(buildResourcesDir, path.join(appDirectory, "build"), {
+      recursive: true,
+    });
+  }
   fs.writeFileSync(
     path.join(appDirectory, "package.json"),
     `${JSON.stringify(stagedPackage, null, 2)}\n`,

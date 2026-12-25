@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -18,7 +19,12 @@ import {
   writeDesktopPreferences,
 } from "./appPreferences.js";
 import { DatabaseManager } from "./databaseManager.js";
-import { resolveDesktopRoot } from "./desktopPaths.js";
+import {
+  isPathInsideDirectory,
+  readConfiguredDataRoot,
+  resolveDesktopRoot,
+  writeConfiguredDataRoot,
+} from "./desktopPaths.js";
 import {
   exportEntriesToDirectory,
   renderEntriesToPrintHtml,
@@ -26,6 +32,7 @@ import {
 } from "./exporter.js";
 import {
   createDiaryServer,
+  type ChangeDataDirectoryResult,
   type ExportDirectoryResult,
   type ExportPdfResult,
 } from "./http.js";
@@ -33,6 +40,7 @@ import {
   resolveStoragePaths,
   resolveStoragePathsForDatabase,
 } from "./paths.js";
+import { AppUpdater } from "./updater.js";
 
 const host = "127.0.0.1";
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
@@ -40,6 +48,9 @@ const hasSingleInstanceLock = app.requestSingleInstanceLock();
 let mainWindow: BrowserWindow | null = null;
 let databaseManager: DatabaseManager | null = null;
 let server: ReturnType<typeof createDiaryServer> | null = null;
+let updater: AppUpdater | null = null;
+let storageIniPath = "";
+let prefsPath = "";
 let shuttingDown = false;
 let allowImmediateClose = false;
 
@@ -60,22 +71,48 @@ if (!hasSingleInstanceLock) {
   app.whenReady().then(startDesktopApp).catch(handleStartupError);
 }
 
+function safeAppPath(name: "documents" | "userData"): string | undefined {
+  try {
+    return app.getPath(name);
+  } catch {
+    return undefined;
+  }
+}
+
 async function startDesktopApp(): Promise<void> {
+  const userDataDir = safeAppPath("userData");
+  storageIniPath = userDataDir ? path.join(userDataDir, "storage.ini") : "";
+  const configuredDataDirectory = storageIniPath
+    ? readConfiguredDataRoot(storageIniPath) || undefined
+    : undefined;
+
   const rootDirectory = resolveDesktopRoot({
     isPackaged: app.isPackaged,
     executablePath: process.execPath,
     workingDirectory: process.cwd(),
     portableExecutableDirectory:
       process.env.PORTABLE_EXECUTABLE_DIR || undefined,
-    userDataDirectory: app.getPath("userData"),
+    configuredDataDirectory,
+    documentsDirectory: safeAppPath("documents"),
+    userDataDirectory: userDataDir,
     overrideDataDirectory: process.env.MORI_DATA_DIR || undefined,
   });
   const defaultStoragePaths = resolveStoragePaths(rootDirectory);
-  const prefsPath = path.join(
+  prefsPath = path.join(
     defaultStoragePaths.dataDirectory,
     "desktop-prefs.json",
   );
   const prefs = readDesktopPreferences(prefsPath);
+
+  const edition = !app.isPackaged
+    ? "web"
+    : process.env.PORTABLE_EXECUTABLE_DIR
+      ? "portable"
+      : "installer";
+  updater = new AppUpdater({
+    currentVersion: app.getVersion(),
+    edition,
+  });
 
   let initialPaths = defaultStoragePaths;
   if (
@@ -146,7 +183,12 @@ async function startDesktopApp(): Promise<void> {
     staticDirectory,
     authToken,
     isDesktop: true,
+    updater,
     openDatabaseDialog,
+    openDataFolderDialog,
+    changeDataDirectoryDialog,
+    installDownloadedUpdate,
+    openReleasesPage,
     exportDirectoryDialog,
     exportPdfDialog,
     onSettingsUpdated: (settings) => {
@@ -215,6 +257,16 @@ async function startDesktopApp(): Promise<void> {
       .catch(() => {
         // never disrupt UI if background auto-backup fails
       });
+  }
+
+  if (initialSettings.autoCheckUpdates && updater) {
+    const activeUpdater = updater;
+    const timer = setTimeout(() => {
+      void activeUpdater.checkForUpdates().catch(() => {
+        // never disrupt UI on background update check
+      });
+    }, 4000);
+    timer.unref();
   }
 
   app.on("activate", () => {
@@ -312,6 +364,142 @@ async function openDatabaseDialog() {
     throw new Error("DATABASE_MANAGER_UNAVAILABLE");
   }
   return databaseManager.openDatabaseFile(result.filePaths[0]);
+}
+
+async function openDataFolderDialog(): Promise<{
+  opened: boolean;
+  directory: string;
+}> {
+  if (!databaseManager) {
+    throw new Error("DATABASE_MANAGER_UNAVAILABLE");
+  }
+  const dbPath = databaseManager.current.databasePath;
+  const dataDir = path.dirname(dbPath);
+  const parentName = path.basename(dataDir).toLocaleLowerCase();
+  const folderToOpen = parentName === "data" ? path.dirname(dataDir) : dataDir;
+  const errorMessage = await shell.openPath(folderToOpen);
+  if (errorMessage) {
+    throw new Error(errorMessage);
+  }
+  return { opened: true, directory: folderToOpen };
+}
+
+async function changeDataDirectoryDialog(): Promise<ChangeDataDirectoryResult> {
+  if (!databaseManager) {
+    throw new Error("DATABASE_MANAGER_UNAVAILABLE");
+  }
+  const settings = databaseManager.current.getSettings();
+  const isEn = settings.locale === "en";
+  const options = {
+    title: isEn
+      ? "Choose Diary Data Folder"
+      : "选择新的日记数据目录",
+    properties: ["openDirectory", "createDirectory"],
+  } satisfies OpenDialogOptions;
+  const result = mainWindow
+    ? await dialog.showOpenDialog(mainWindow, options)
+    : await dialog.showOpenDialog(options);
+
+  if (result.canceled || result.filePaths.length === 0) {
+    return { cancelled: true };
+  }
+
+  const chosenRoot = path.resolve(result.filePaths[0]);
+  const isInstalledApp = app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR;
+  if (isInstalledApp) {
+    const installDir = path.dirname(process.execPath);
+    if (isPathInsideDirectory(chosenRoot, installDir)) {
+      throw new Error("CANNOT_USE_INSTALL_DIR");
+    }
+  }
+
+  const migrated = await databaseManager.migrateToDirectory(chosenRoot);
+  if (isInstalledApp && storageIniPath) {
+    writeConfiguredDataRoot(storageIniPath, chosenRoot);
+  }
+  const nextPrefsPath = path.join(
+    path.dirname(migrated.health.storage.databasePath),
+    "desktop-prefs.json",
+  );
+  prefsPath = nextPrefsPath;
+  try {
+    writeDesktopPreferences(nextPrefsPath, {
+      theme: settings.theme,
+      lastDatabasePath: null,
+    });
+  } catch {
+    // ignore prefs write failure
+  }
+
+  return {
+    cancelled: false,
+    migrated: migrated.migrated,
+    dataRoot: migrated.dataRoot,
+    copiedBackups: migrated.copiedBackups,
+    storage: migrated.health.storage,
+    integrity: migrated.health.integrity,
+  };
+}
+
+async function installDownloadedUpdate(): Promise<{
+  started: boolean;
+  action: "installer" | "reveal" | "releases";
+}> {
+  if (!updater) {
+    throw new Error("UPDATER_UNAVAILABLE");
+  }
+  const status = updater.getStatus();
+  if (
+    status.state !== "downloaded" ||
+    !status.downloadedFilePath ||
+    !fs.existsSync(status.downloadedFilePath)
+  ) {
+    const url = updater.getReleasesUrl();
+    await shell.openExternal(url);
+    return { started: true, action: "releases" };
+  }
+
+  const downloadedPath = status.downloadedFilePath;
+  if (status.edition === "portable") {
+    shell.showItemInFolder(downloadedPath);
+    return { started: true, action: "reveal" };
+  }
+
+  // Installer edition: flush unsaved edits, launch verified setup.exe detached, and exit gracefully
+  setTimeout(() => {
+    void (async () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        try {
+          await Promise.race([
+            mainWindow.webContents.executeJavaScript(
+              `typeof window.__moriFlushBeforeClose === "function" ? window.__moriFlushBeforeClose() : true`,
+              true,
+            ),
+            new Promise((resolve) => setTimeout(resolve, 3000)),
+          ]);
+        } catch {
+          // proceed even if renderer does not respond
+        }
+      }
+      const child = spawn(downloadedPath, [], {
+        detached: true,
+        stdio: "ignore",
+      });
+      child.unref();
+      allowImmediateClose = true;
+      shutdown();
+    })();
+  }, 150);
+
+  return { started: true, action: "installer" };
+}
+
+async function openReleasesPage(): Promise<{ opened: boolean; url: string }> {
+  const url =
+    updater?.getReleasesUrl() ??
+    "https://github.com/firstfaca/mori-diary/releases";
+  await shell.openExternal(url);
+  return { opened: true, url };
 }
 
 async function exportDirectoryDialog(

@@ -1,6 +1,6 @@
 {
   "name": "mori-diary",
-  "productName": "Mori 日记",
+  "productName": "MoriDiary",
   "description": "本地优先、离线可用的个人日记桌面应用（SQLite WAL + FTS5 + Electron）",
   "author": "Mori Diary Contributors",
   "license": "MIT",
@@ -13,7 +13,7 @@
     "url": "https://github.com/firstfaca/mori-diary/issues"
   },
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "main": "server-dist/server/desktop.js",
   "engines": {
@@ -67,9 +67,10 @@
   },
   "build": {
     "appId": "local.mori.diary",
-    "productName": "Mori Diary",
+    "productName": "MoriDiary",
     "electronVersion": "39.8.10",
     "directories": {
+      "buildResources": "build",
       "output": "release"
     },
     "files": [
@@ -83,6 +84,7 @@
     ],
     "npmRebuild": true,
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -108,8 +110,15 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Mori Diary",
-      "deleteAppDataOnUninstall": false
+      "shortcutName": "MoriDiary",
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeader": "build/installerHeader.bmp",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/installerSidebar.bmp",
+      "include": "build/installer.nsh",
+      "unicode": true
     }
   }
 }

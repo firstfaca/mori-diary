@@ -18,6 +18,7 @@ import {
   type LibraryMeta,
   type OnThisDayItem,
   type PdfExportRequest,
+  type UpdateStatus,
 } from "../domain/diary";
 import {
   appendOrReplaceTrailingTimestamp,
@@ -129,6 +130,7 @@ export function App({ repository = defaultRepository }: AppProps) {
   const [isBackupBusy, setIsBackupBusy] = useState(false);
 
   const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmDialogState | null>(null);
 
   const [importPreviews, setImportPreviews] = useState<ImportPreview[]>([]);
@@ -443,6 +445,55 @@ export function App({ repository = defaultRepository }: AppProps) {
     const timer = window.setTimeout(() => setToast(null), 3200);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  useEffect(() => {
+    if (isInitializing || storageError || !repository.getUpdateStatus) {
+      return;
+    }
+    let cancelled = false;
+    const fetchStatus = () => {
+      void repository
+        .getUpdateStatus?.()
+        .then((status) => {
+          if (!cancelled) {
+            setUpdateStatus(status);
+          }
+        })
+        .catch(() => {});
+    };
+    fetchStatus();
+    // Re-poll once after startup background update check completes (~5.5s)
+    const timer = window.setTimeout(fetchStatus, 5500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isInitializing, storageError, repository]);
+
+  useEffect(() => {
+    if (
+      !repository.getUpdateStatus ||
+      (updateStatus?.state !== "downloading" &&
+        updateStatus?.state !== "checking")
+    ) {
+      return;
+    }
+    let cancelled = false;
+    const interval = window.setInterval(() => {
+      void repository
+        .getUpdateStatus?.()
+        .then((status) => {
+          if (!cancelled) {
+            setUpdateStatus(status);
+          }
+        })
+        .catch(() => {});
+    }, 450);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [repository, updateStatus?.state]);
 
   const reloadCurrentView = useCallback(
     async (preferredId?: string | null) => {
@@ -1118,6 +1169,157 @@ export function App({ repository = defaultRepository }: AppProps) {
     }
   }, [flushAutoSave, hydrateFromServer, reloadCurrentView, repository, showToast]);
 
+  const handleOpenDataFolder = useCallback(async () => {
+    if (!repository.openDataFolder) {
+      showToast(tRef.current.toasts.openFolderUnavailable);
+      return;
+    }
+    try {
+      await repository.openDataFolder();
+    } catch {
+      showToast(tRef.current.toasts.openFolderFailed);
+    }
+  }, [repository, showToast]);
+
+  const handleChangeDataDirectory = useCallback(() => {
+    if (!repository.changeDataDirectory) {
+      showToast(tRef.current.toasts.changeDirUnavailable);
+      return;
+    }
+    const msgs = tRef.current.toasts;
+    setConfirmState({
+      title: msgs.changeDirTitle,
+      message: msgs.changeDirMessage,
+      confirmLabel: msgs.changeDirConfirm,
+      onConfirm: async () => {
+        await flushAutoSave();
+        try {
+          const result = await repository.changeDataDirectory!();
+          if (result.cancelled || !result.info) {
+            return;
+          }
+          setStorageInfo(result.info);
+          setStorageError(null);
+          setSettingsDialogOpen(false);
+          setQuery("");
+          setDebouncedQuery("");
+          setSelectedYear(null);
+          setFilter({ kind: "all" });
+          setView("diary");
+          setEditingEntryId(null);
+          setStatistics(null);
+          setStatisticsError(null);
+          await hydrateFromServer();
+          await reloadCurrentView(null);
+          if (result.migrated) {
+            showToast(
+              tRef.current.toasts.changeDirMigrated(
+                result.dataRoot ?? result.info.databasePath,
+                result.copiedBackups ?? 0,
+              ),
+            );
+          } else {
+            showToast(
+              tRef.current.toasts.changeDirSwitched(
+                result.dataRoot ?? result.info.databasePath,
+              ),
+            );
+          }
+        } catch (error) {
+          if (
+            error instanceof Error &&
+            error.message === "CANNOT_USE_INSTALL_DIR"
+          ) {
+            showToast(tRef.current.toasts.changeDirBlockedInstallDir);
+          } else {
+            showToast(
+              tRef.current.toasts.changeDirFailed(
+                error instanceof Error ? error.message : undefined,
+              ),
+            );
+          }
+        }
+      },
+    });
+  }, [flushAutoSave, hydrateFromServer, reloadCurrentView, repository, showToast]);
+
+  const handleCheckUpdates = useCallback(async () => {
+    if (!repository.checkForUpdates) {
+      return;
+    }
+    setUpdateStatus((prev) =>
+      prev ? { ...prev, state: "checking", error: null } : prev,
+    );
+    try {
+      const next = await repository.checkForUpdates();
+      setUpdateStatus(next);
+    } catch (error) {
+      setUpdateStatus((prev) =>
+        prev
+          ? {
+              ...prev,
+              state: "error",
+              error: error instanceof Error ? error.message : "CHECK_FAILED",
+            }
+          : prev,
+      );
+    }
+  }, [repository]);
+
+  const handleDownloadUpdate = useCallback(async () => {
+    if (!repository.downloadUpdate) {
+      return;
+    }
+    try {
+      const next = await repository.downloadUpdate();
+      setUpdateStatus(next);
+    } catch (error) {
+      setUpdateStatus((prev) =>
+        prev
+          ? {
+              ...prev,
+              state: "error",
+              error: error instanceof Error ? error.message : "DOWNLOAD_FAILED",
+            }
+          : prev,
+      );
+    }
+  }, [repository]);
+
+  const handleInstallUpdate = useCallback(async () => {
+    if (!repository.installUpdate) {
+      return;
+    }
+    await flushAutoSave();
+    try {
+      const result = await repository.installUpdate();
+      if (result.action === "installer") {
+        showToast(tRef.current.toasts.updateLaunchingInstaller);
+      } else if (result.action === "reveal") {
+        showToast(tRef.current.toasts.updateRevealedPortable);
+      }
+    } catch {
+      showToast(tRef.current.toasts.updateInstallFailed);
+    }
+  }, [flushAutoSave, repository, showToast]);
+
+  const handleOpenReleases = useCallback(async () => {
+    if (repository.openReleasesPage) {
+      try {
+        await repository.openReleasesPage();
+        return;
+      } catch {
+        // fallback to window.open
+      }
+    }
+    window.open(
+      updateStatus?.releaseUrl ||
+        "https://github.com/firstfaca/mori-diary/releases",
+      "_blank",
+      "noopener,noreferrer",
+    );
+  }, [repository, updateStatus?.releaseUrl]);
+
   const handleRenameTag = useCallback(
     (tag: string) => {
       const msgs = tRef.current.toasts;
@@ -1262,7 +1464,13 @@ export function App({ repository = defaultRepository }: AppProps) {
 
   const handleOpenSettings = useCallback(() => {
     setSettingsDialogOpen(true);
-  }, []);
+    if (repository.getUpdateStatus) {
+      void repository
+        .getUpdateStatus()
+        .then(setUpdateStatus)
+        .catch(() => {});
+    }
+  }, [repository]);
 
   const handleCloseMobile = useCallback(() => {
     setMobileNavOpen(false);
@@ -1295,6 +1503,13 @@ export function App({ repository = defaultRepository }: AppProps) {
           availableYears={meta.availableYears}
           effectiveTheme={effectiveTheme}
           storageInfo={storageInfo}
+          availableUpdateVersion={
+            updateStatus &&
+            (updateStatus.state === "available" ||
+              updateStatus.state === "downloaded")
+              ? updateStatus.latestVersion
+              : null
+          }
           mobileOpen={mobileNavOpen}
           onCloseMobile={handleCloseMobile}
           onViewChange={(nextView) => void handleViewChange(nextView)}
@@ -1433,10 +1648,18 @@ export function App({ repository = defaultRepository }: AppProps) {
         open={settingsDialogOpen}
         settings={settings}
         storageInfo={storageInfo}
-        canSwitchDatabase={Boolean(repository.openDatabase && isDesktopRuntime)}
+        updateStatus={updateStatus}
+        canManageStorage={Boolean(repository.openDatabase && isDesktopRuntime)}
+        canCheckUpdates={Boolean(repository.checkForUpdates)}
         onUpdateSettings={(partial) => void updateSettings(partial)}
+        onOpenDataFolder={() => void handleOpenDataFolder()}
+        onChangeDataDirectory={handleChangeDataDirectory}
         onOpenDatabase={() => void handleOpenDatabase()}
         onOpenDefaultDatabase={() => void handleOpenDefaultDatabase()}
+        onCheckUpdates={() => void handleCheckUpdates()}
+        onDownloadUpdate={() => void handleDownloadUpdate()}
+        onInstallUpdate={() => void handleInstallUpdate()}
+        onOpenReleases={() => void handleOpenReleases()}
         onClose={() => setSettingsDialogOpen(false)}
       />
 

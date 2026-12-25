@@ -1,23 +1,36 @@
 import { useEffect } from "react";
 import {
+  ArrowDownToLine,
   Database,
+  ExternalLink,
+  FolderInput,
   FolderOpen,
+  RefreshCw,
   RotateCcw,
   Settings,
   ShieldAlert,
+  Sparkles,
   X,
 } from "lucide-react";
-import type { AppSettings, StorageInfo } from "../domain/diary";
+import type { AppSettings, StorageInfo, UpdateStatus } from "../domain/diary";
 import { useI18n } from "../i18n";
 
 interface SettingsDialogProps {
   open: boolean;
   settings: AppSettings;
   storageInfo: StorageInfo | null;
-  canSwitchDatabase: boolean;
+  updateStatus: UpdateStatus | null;
+  canManageStorage: boolean;
+  canCheckUpdates: boolean;
   onUpdateSettings: (partial: Partial<AppSettings>) => void;
+  onOpenDataFolder: () => void;
+  onChangeDataDirectory: () => void;
   onOpenDatabase: () => void;
   onOpenDefaultDatabase: () => void;
+  onCheckUpdates: () => void;
+  onDownloadUpdate: () => void;
+  onInstallUpdate: () => void;
+  onOpenReleases: () => void;
   onClose: () => void;
 }
 
@@ -25,10 +38,18 @@ export function SettingsDialog({
   open,
   settings,
   storageInfo,
-  canSwitchDatabase,
+  updateStatus,
+  canManageStorage,
+  canCheckUpdates,
   onUpdateSettings,
+  onOpenDataFolder,
+  onChangeDataDirectory,
   onOpenDatabase,
   onOpenDefaultDatabase,
+  onCheckUpdates,
+  onDownloadUpdate,
+  onInstallUpdate,
+  onOpenReleases,
   onClose,
 }: SettingsDialogProps) {
   const { t } = useI18n();
@@ -284,14 +305,30 @@ export function SettingsDialog({
                     </span>
                   </div>
                 </div>
-                {canSwitchDatabase && (
+                {canManageStorage && (
                   <div className="storage-card__actions">
+                    <button
+                      type="button"
+                      className="secondary-button secondary-button--compact"
+                      onClick={onOpenDataFolder}
+                    >
+                      <FolderOpen size={14} />
+                      {t.settings.openDataFolder}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-button secondary-button--compact"
+                      onClick={onChangeDataDirectory}
+                    >
+                      <FolderInput size={14} />
+                      {t.settings.changeDataFolder}
+                    </button>
                     <button
                       type="button"
                       className="secondary-button secondary-button--compact"
                       onClick={onOpenDatabase}
                     >
-                      <FolderOpen size={14} />
+                      <Database size={14} />
                       {t.settings.switchDb}
                     </button>
                     {storageInfo.isDefaultDatabase === false && (
@@ -319,6 +356,138 @@ export function SettingsDialog({
               </span>
             </div>
           </section>
+
+          {canCheckUpdates && (
+            <section className="settings-group">
+              <h3>{t.settings.groupUpdates}</h3>
+
+              <label className="settings-row settings-row--toggle">
+                <div>
+                  <strong>{t.settings.autoCheckUpdatesTitle}</strong>
+                  <span>{t.settings.autoCheckUpdatesDesc}</span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.autoCheckUpdates}
+                  onChange={(event) =>
+                    onUpdateSettings({
+                      autoCheckUpdates: event.target.checked,
+                    })
+                  }
+                />
+              </label>
+
+              <div className="update-card">
+                <div className="update-card__info">
+                  <strong>
+                    {updateStatus
+                      ? t.settings.currentVersionLabel(
+                          updateStatus.currentVersion,
+                          updateStatus.edition,
+                        )
+                      : "MoriDiary"}
+                  </strong>
+                  <span>
+                    {!updateStatus || updateStatus.state === "idle"
+                      ? t.settings.updateIdle
+                      : updateStatus.state === "checking"
+                        ? t.settings.updateChecking
+                        : updateStatus.state === "up-to-date"
+                          ? t.settings.updateUpToDate(
+                              updateStatus.latestVersion ??
+                                updateStatus.currentVersion,
+                            )
+                          : updateStatus.state === "available"
+                            ? t.settings.updateAvailable(
+                                updateStatus.latestVersion ?? "",
+                              )
+                            : updateStatus.state === "downloading"
+                              ? t.settings.updateDownloading(
+                                  updateStatus.downloadPercent,
+                                )
+                              : updateStatus.state === "downloaded"
+                                ? updateStatus.edition === "portable"
+                                  ? t.settings.updateDownloadedPortable(
+                                      updateStatus.latestVersion ?? "",
+                                    )
+                                  : t.settings.updateDownloadedInstaller(
+                                      updateStatus.latestVersion ?? "",
+                                    )
+                                : t.settings.updateError(
+                                    updateStatus.error ?? "UNKNOWN",
+                                  )}
+                  </span>
+                  {updateStatus?.state === "downloading" && (
+                    <div
+                      className="update-progress"
+                      role="progressbar"
+                      aria-valuenow={updateStatus.downloadPercent ?? 0}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                    >
+                      <div
+                        className="update-progress__bar"
+                        style={{
+                          width: `${updateStatus.downloadPercent ?? 0}%`,
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="update-card__actions">
+                  {updateStatus?.state === "available" &&
+                    updateStatus.edition !== "web" && (
+                      <button
+                        type="button"
+                        className="primary-button primary-button--compact"
+                        onClick={onDownloadUpdate}
+                      >
+                        <ArrowDownToLine size={14} />
+                        {t.settings.downloadUpdateBtn}
+                      </button>
+                    )}
+
+                  {updateStatus?.state === "downloaded" && (
+                    <button
+                      type="button"
+                      className="primary-button primary-button--compact"
+                      onClick={onInstallUpdate}
+                    >
+                      <Sparkles size={14} />
+                      {updateStatus.edition === "portable"
+                        ? t.settings.revealPortableBtn
+                        : t.settings.installUpdateBtn}
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    className="secondary-button secondary-button--compact"
+                    disabled={
+                      updateStatus?.state === "checking" ||
+                      updateStatus?.state === "downloading"
+                    }
+                    onClick={onCheckUpdates}
+                  >
+                    <RefreshCw size={14} />
+                    {updateStatus?.state === "checking"
+                      ? t.settings.checkingUpdatesBtn
+                      : t.settings.checkUpdatesBtn}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="secondary-button secondary-button--compact"
+                    onClick={onOpenReleases}
+                  >
+                    <ExternalLink size={14} />
+                    {t.settings.openReleasesBtn}
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
         </div>
       </section>
     </div>

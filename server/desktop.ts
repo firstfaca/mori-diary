@@ -67,6 +67,8 @@ async function startDesktopApp(): Promise<void> {
     workingDirectory: process.cwd(),
     portableExecutableDirectory:
       process.env.PORTABLE_EXECUTABLE_DIR || undefined,
+    userDataDirectory: app.getPath("userData"),
+    overrideDataDirectory: process.env.MORI_DATA_DIR || undefined,
   });
   const defaultStoragePaths = resolveStoragePaths(rootDirectory);
   const prefsPath = path.join(
@@ -168,7 +170,7 @@ async function startDesktopApp(): Promise<void> {
     show: false,
     autoHideMenuBar: true,
     backgroundColor: useDarkBg ? "#171a18" : "#f4f0e8",
-    title: "Mori 日记",
+    title: initialSettings.locale === "en" ? "Mori Diary" : "Mori 日记",
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,

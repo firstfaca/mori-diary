@@ -69,7 +69,6 @@
     "appId": "local.mori.diary",
     "productName": "Mori Diary",
     "electronVersion": "39.8.10",
-    "artifactName": "MoriDiary-${version}-portable.${ext}",
     "directories": {
       "output": "release"
     },
@@ -86,12 +85,31 @@
     "win": {
       "target": [
         {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
           "target": "portable",
           "arch": [
             "x64"
           ]
         }
       ]
+    },
+    "portable": {
+      "artifactName": "MoriDiary-${version}-portable.${ext}"
+    },
+    "nsis": {
+      "artifactName": "MoriDiary-${version}-setup.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Mori Diary",
+      "deleteAppDataOnUninstall": false
     }
   }
 }

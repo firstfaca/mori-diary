@@ -50,11 +50,15 @@
 
 ---
 
-## 快速开始（Windows 便携版）
+## 快速开始（Windows）
 
-1. 前往本仓库的 [Releases](https://github.com/firstfaca/mori-diary/releases) 页面，下载最新的 `MoriDiary-x.x.x-portable.exe`。
-2. 将其放入你希望存放日记的任意独立文件夹，直接双击运行（无需安装 Node.js 或其他依赖）。
-3. 数据默认保存在可执行文件同级目录中：
+前往本仓库的 [Releases](https://github.com/firstfaca/mori-diary/releases) 页面，按需选择以下任一版本下载（均无需安装 Node.js）：
+
+- **安装程序版（`MoriDiary-x.x.x-setup.exe`，日常桌面使用推荐）**
+  - 标准 Windows 安装向导，支持自选安装目录、自动创建开始菜单与桌面快捷方式及控制面板卸载项。
+  - 日记数据独立保存在 `%APPDATA%\Mori Diary\data\mori.db` 与 `backups\` 中，**覆盖升级或卸载重装均不会删除日记数据**。
+- **绿色便携版（`MoriDiary-x.x.x-portable.exe`）**
+  - 放入任意文件夹（或 U 盘）双击即用，数据默认保存在可执行文件同级目录中：
 
 ```text
 你的日记目录/
@@ -67,8 +71,8 @@
 ```
 
 > **提示**
-> - 如需将数据存放到其他位置，可通过环境变量 `MORI_DATA_DIR` 指定数据根目录。
-> - 开源便携版不含商业代码签名证书，Windows SmartScreen 首次启动时可能会弹出提示；可点击「更多信息 → 仍要运行」，或按照下方步骤从源码自行打包。
+> - 两个版本均支持通过环境变量 `MORI_DATA_DIR` 自定义数据根目录。
+> - 开源构建不含商业代码签名证书，Windows SmartScreen 首次启动时可能会弹出提示；可点击「更多信息 → 仍要运行」，或按照下方步骤从源码自行打包。
 
 ---
 
@@ -98,15 +102,17 @@ npm run build       # 构建 dist/ 与 server-dist/
 npm start           # 以生产模式在 http://127.0.0.1:4173 启动
 ```
 
-### 打包 Windows 便携版
+### 打包 Windows 安装程序与便携版
 
 ```bash
 npm run package:windows
 ```
 
 命令会自动完成类型检查、生产构建，并在 `.desktop-build/` 隔离目录中准备 Electron 所需的原生 `better-sqlite3` 模块，最终输出：
-- 根目录：`MoriDiary.exe`
-- 原始产物：`release/MoriDiary-<version>-portable.exe`
+- Windows 安装程序：`release/MoriDiary-<version>-setup.exe`
+- Windows 便携版：`release/MoriDiary-<version>-portable.exe`（并同步复制到根目录 `MoriDiary.exe`）
+
+如需仅打其中一个目标，可附加参数：`npm run package:windows -- --installer-only` 或 `npm run package:windows -- --portable-only`。
 
 > **可选环境变量**
 > - 打包后自动清理 `release/` 中间目录（PowerShell）：`$env:MORI_CLEAN_RELEASE="1"; npm run package:windows`

@@ -5,15 +5,26 @@ interface DesktopPathOptions {
   executablePath: string;
   workingDirectory: string;
   portableExecutableDirectory?: string;
+  userDataDirectory?: string;
+  overrideDataDirectory?: string;
 }
 
 export function resolveDesktopRoot(options: DesktopPathOptions): string {
+  if (options.overrideDataDirectory) {
+    return path.resolve(options.overrideDataDirectory);
+  }
+
   if (!options.isPackaged) {
     return path.resolve(options.workingDirectory);
   }
 
-  return path.resolve(
-    options.portableExecutableDirectory ||
-      path.dirname(options.executablePath),
-  );
+  if (options.portableExecutableDirectory) {
+    return path.resolve(options.portableExecutableDirectory);
+  }
+
+  if (options.userDataDirectory) {
+    return path.resolve(options.userDataDirectory);
+  }
+
+  return path.resolve(path.dirname(options.executablePath));
 }

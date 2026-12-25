@@ -50,11 +50,16 @@ No accounts, no cloud sync, no telemetry — all of your entries live in a singl
 
 ---
 
-## Quick Start (Windows Portable)
+## Quick Start (Windows)
 
-1. Download the latest `MoriDiary-x.x.x-portable.exe` from the [Releases](https://github.com/firstfaca/mori-diary/releases) page.
-2. Place it in any folder where you want your diary to live and double-click to launch (no Node.js installation required).
-3. Your data is stored alongside the executable:
+Go to the [Releases](https://github.com/firstfaca/mori-diary/releases) page and choose either Windows build (no Node.js required):
+
+- **Installer (`MoriDiary-x.x.x-setup.exe`, recommended for daily desktop use)**
+  - Standard guided Windows installer with custom install path, Start Menu & Desktop shortcuts, and uninstaller.
+  - Your data is stored safely outside the install folder at `%APPDATA%\Mori Diary\data\mori.db` and `%APPDATA%\Mori Diary\backups\`, so upgrades or uninstalls never delete your diary.
+- **Portable (`MoriDiary-x.x.x-portable.exe`)**
+  - Place it in any folder (or USB drive) and double-click to launch directly.
+  - Your data is stored right alongside the executable:
 
 ```text
 your-diary-folder/
@@ -67,8 +72,8 @@ your-diary-folder/
 ```
 
 > **Notes**
-> - Set the `MORI_DATA_DIR` environment variable to override the default storage root.
-> - Because this open-source portable build does not include a commercial code-signing certificate, Windows SmartScreen may show a warning on first launch. Click **More info → Run anyway**, or build directly from source below.
+> - Set the `MORI_DATA_DIR` environment variable to override the default storage root in either edition.
+> - Because these open-source builds do not include a commercial code-signing certificate, Windows SmartScreen may show a warning on first launch. Click **More info → Run anyway**, or build directly from source below.
 
 ---
 
@@ -98,15 +103,17 @@ npm run build       # Build frontend (dist/) and server (server-dist/)
 npm start           # Serve production build at http://127.0.0.1:4173
 ```
 
-### Package Windows Portable Executable
+### Package Windows Installer & Portable Executable
 
 ```bash
 npm run package:windows
 ```
 
 This runs typecheck and production build, stages the Electron runtime dependencies (`better-sqlite3` native module) inside `.desktop-build/`, and produces:
-- Project root: `MoriDiary.exe`
-- Raw build output: `release/MoriDiary-<version>-portable.exe`
+- Windows NSIS installer: `release/MoriDiary-<version>-setup.exe`
+- Windows portable build: `release/MoriDiary-<version>-portable.exe` (also copied to root `MoriDiary.exe`)
+
+You can also pass `--installer-only` or `--portable-only` (`npm run package:windows -- --portable-only`) to build a single target.
 
 > **Optional Environment Variables**
 > - Automatically remove `release/` after copying `MoriDiary.exe` (PowerShell):

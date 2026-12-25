@@ -23,15 +23,6 @@
   !macroend
 
   Function DataDirPageCreate
-    ; Skip on silent / auto-update if already configured
-    ${If} ${isUpdated}
-      ReadINIStr $0 "$APPDATA\MoriDiary\storage.ini" "MoriDiary" "DataDir"
-      ${If} $0 != ""
-        StrCpy $DataDir $0
-        Abort
-      ${EndIf}
-    ${EndIf}
-
     ${If} $DataDir == ""
       ReadINIStr $0 "$APPDATA\MoriDiary\storage.ini" "MoriDiary" "DataDir"
       ${If} $0 != ""

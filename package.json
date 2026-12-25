@@ -1,7 +1,7 @@
 {
   "name": "mori-diary",
   "productName": "MoriDiary",
-  "description": "本地优先、离线可用的个人日记桌面应用（SQLite WAL + FTS5 + Electron）",
+  "description": "Local-first, offline personal diary desktop app (SQLite WAL + FTS5 + Electron)",
   "author": "Mori Diary Contributors",
   "license": "MIT",
   "repository": {

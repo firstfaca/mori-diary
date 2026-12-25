@@ -23,9 +23,9 @@ function readPackageVersion(): string {
     const parsed = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as {
       version?: string;
     };
-    return parsed.version || "1.1.0";
+    return parsed.version || "1.0.0";
   } catch {
-    return "1.1.0";
+    return "1.0.0";
   }
 }
 

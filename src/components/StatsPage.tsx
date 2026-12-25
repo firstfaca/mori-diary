@@ -8,6 +8,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import type { DailyDiaryStatistics, DiaryStatistics } from "../domain/diary";
+import { useI18n } from "../i18n";
 import { todayKey } from "../lib/dates";
 
 interface StatsPageProps {
@@ -36,7 +37,6 @@ interface AggregatedPoint {
   count: number;
 }
 
-const numberFormatter = new Intl.NumberFormat("zh-CN");
 const MIDNIGHT_HOURS_ORDER = [
   18, 19, 20, 21, 22, 23, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
   16, 17,
@@ -53,6 +53,7 @@ export function StatsPage({
   onSelectDate,
   onToggleMobileNav,
 }: StatsPageProps) {
+  const { locale, t, numberLocale } = useI18n();
   const [selectedHeatmapYear, setSelectedHeatmapYear] = useState<number | null>(
     null,
   );
@@ -74,8 +75,8 @@ export function StatsPage({
       : (availableYears[0] ?? new Date().getFullYear());
 
   const { points: wordPoints, granularity } = useMemo(
-    () => buildAggregatedWordPoints(statistics),
-    [statistics],
+    () => buildAggregatedWordPoints(statistics, locale),
+    [statistics, locale],
   );
 
   const timeBounds = midnightCenteredTimeBounds(writingTimeRange);
@@ -112,53 +113,60 @@ export function StatsPage({
   }
 
   return (
-    <main className="stats-page" aria-label="日记统计">
+    <main className="stats-page" aria-label={t.stats.regionLabel}>
       <header className="stats-page__header">
         <div className="stats-page__title-group">
           {onToggleMobileNav && (
             <button
               type="button"
               className="icon-button mobile-nav-button"
-              aria-label="打开导航侧栏"
+              aria-label={t.stats.openMobileNav}
               onClick={onToggleMobileNav}
             >
               <Menu size={18} />
             </button>
           )}
           <div>
-            <h1>写作统计</h1>
+            <h1>{t.stats.title}</h1>
             <span>
               {statistics
-                ? `${numberFormatter.format(statistics.totalCharacterCount)} 字 · ${numberFormatter.format(statistics.entryCount)} 篇`
+                ? t.stats.headerSummary(
+                    statistics.totalCharacterCount,
+                    statistics.entryCount,
+                  )
                 : isLoading
-                  ? "正在读取"
-                  : "暂无数据"}
+                  ? t.stats.loading
+                  : t.stats.noData}
             </span>
           </div>
         </div>
 
-        <div className="stats-controls" aria-label="统计日期范围">
-          <div className="stats-presets" role="group" aria-label="快捷时间范围">
+        <div className="stats-controls" aria-label={t.stats.rangeAria}>
+          <div
+            className="stats-presets"
+            role="group"
+            aria-label={t.stats.presetsAria}
+          >
             <button type="button" onClick={() => applyPreset("30d")}>
-              近 30 天
+              {t.stats.preset30d}
             </button>
             <button type="button" onClick={() => applyPreset("90d")}>
-              近 90 天
+              {t.stats.preset90d}
             </button>
             <button type="button" onClick={() => applyPreset("1y")}>
-              近 1 年
+              {t.stats.preset1y}
             </button>
             <button
               type="button"
               className={!range.startDate && !range.endDate ? "is-active" : ""}
               onClick={() => applyPreset("all")}
             >
-              全部
+              {t.stats.presetAll}
             </button>
           </div>
           <label>
             <CalendarDays size={14} />
-            <span>起</span>
+            <span>{t.stats.from}</span>
             <input
               type="date"
               value={range.startDate}
@@ -169,7 +177,7 @@ export function StatsPage({
           </label>
           <label>
             <CalendarDays size={14} />
-            <span>止</span>
+            <span>{t.stats.to}</span>
             <input
               type="date"
               value={range.endDate}
@@ -181,8 +189,8 @@ export function StatsPage({
           <button
             type="button"
             className="icon-button"
-            aria-label="清空日期范围"
-            title="重置为全部范围"
+            aria-label={t.stats.clearRangeAria}
+            title={t.stats.clearRangeTitle}
             onClick={() => onRangeChange({ startDate: "", endDate: "" })}
           >
             <RotateCcw size={16} />
@@ -196,15 +204,15 @@ export function StatsPage({
         </div>
       )}
 
-      <section className="stats-summary" aria-label="统计概览">
+      <section className="stats-summary" aria-label={t.stats.overviewAria}>
         <MetricTile
-          label="正文字数"
-          value={formatNumber(statistics?.totalCharacterCount ?? 0)}
-          hint={`${formatNumber(statistics?.entryCount ?? 0)} 篇有效日记`}
+          label={t.stats.metricChars}
+          value={(statistics?.totalCharacterCount ?? 0).toLocaleString(numberLocale)}
+          hint={t.stats.metricCharsHint(statistics?.entryCount ?? 0)}
         />
         <MetricTile
-          label="记录天数"
-          value={formatNumber(statistics?.activeDayCount ?? 0)}
+          label={t.stats.metricDays}
+          value={(statistics?.activeDayCount ?? 0).toLocaleString(numberLocale)}
           hint={
             statistics?.startDate && statistics?.endDate
               ? `${statistics.startDate.slice(0, 4)} – ${statistics.endDate.slice(0, 4)}`
@@ -212,26 +220,28 @@ export function StatsPage({
           }
         />
         <MetricTile
-          label="日均字数"
-          value={formatNumber(
-            Math.round(statistics?.averageCharactersPerActiveDay ?? 0),
-          )}
-          hint="按有记录日期计算"
+          label={t.stats.metricAvg}
+          value={Math.round(
+            statistics?.averageCharactersPerActiveDay ?? 0,
+          ).toLocaleString(numberLocale)}
+          hint={t.stats.metricAvgHint}
         />
         <MetricTile
-          label="连续记录"
-          value={`${statistics?.longestStreak ?? 0} 天`}
+          label={t.stats.metricStreak}
+          value={t.stats.streakDays(statistics?.longestStreak ?? 0)}
           hint={
             statistics && statistics.currentStreak > 0
-              ? `当前连续 ${statistics.currentStreak} 天`
-              : "历史最长连续记录"
+              ? t.stats.currentStreakHint(statistics.currentStreak)
+              : t.stats.longestStreakHint
           }
         />
         <MetricTile
-          label="最高单日"
+          label={t.stats.metricMaxDay}
           value={
             statistics?.maxCharacterDay
-              ? formatNumber(statistics.maxCharacterDay.characterCount)
+              ? statistics.maxCharacterDay.characterCount.toLocaleString(
+                  numberLocale,
+                )
               : "0"
           }
           hint={statistics?.maxCharacterDay?.date}
@@ -247,10 +257,14 @@ export function StatsPage({
         <div className="stats-chart-section__header">
           <div className="stats-chart-section__title">
             <Flame size={17} />
-            <h2>年度写作热力图</h2>
+            <h2>{t.stats.heatmapTitle}</h2>
           </div>
           {availableYears.length > 0 && (
-            <div className="year-pills" role="group" aria-label="选择热力图年份">
+            <div
+              className="year-pills"
+              role="group"
+              aria-label={t.stats.heatmapYearAria}
+            >
               {availableYears.map((year) => (
                 <button
                   type="button"
@@ -276,16 +290,17 @@ export function StatsPage({
           <div className="stats-chart-section__title">
             <BarChart3 size={17} />
             <h2>
-              写作字数趋势
+              {t.stats.trendTitle}
               <small className="stats-subtitle">
-                （{granularity === "day" ? "按日" : granularity === "week" ? "按周聚合" : "按月聚合"}）
+                {" "}
+                {t.stats.trendGranularity(granularity)}
               </small>
             </h2>
           </div>
         </div>
         <InteractiveTrendChart
           points={wordPoints}
-          emptyLabel={isLoading ? "正在读取" : "暂无字数数据"}
+          emptyLabel={isLoading ? t.stats.loading : t.stats.trendEmpty}
           onSelectDate={onSelectDate}
         />
       </section>
@@ -294,12 +309,12 @@ export function StatsPage({
         <div className="stats-chart-section__header">
           <div className="stats-chart-section__title">
             <Clock3 size={17} />
-            <h2>落笔作息分布（以午夜 00:00 为中心）</h2>
+            <h2>{t.stats.rhythmTitle}</h2>
           </div>
         </div>
         <HourlyRhythmChart
           distribution={statistics?.hourlyDistribution ?? []}
-          emptyLabel={isLoading ? "正在读取" : "暂无落笔时间记录"}
+          emptyLabel={isLoading ? t.stats.loading : t.stats.rhythmEmpty}
         />
       </section>
 
@@ -307,11 +322,14 @@ export function StatsPage({
         <div className="stats-chart-section__header">
           <div className="stats-chart-section__title">
             <Clock3 size={17} />
-            <h2>每日落笔时间分布</h2>
+            <h2>{t.stats.scatterTitle}</h2>
           </div>
-          <div className="stats-time-controls" aria-label="落笔时间范围">
+          <div
+            className="stats-time-controls"
+            aria-label={t.stats.scatterRangeAria}
+          >
             <label>
-              <span>起</span>
+              <span>{t.stats.from}</span>
               <input
                 type="time"
                 value={writingTimeRange.start}
@@ -324,7 +342,7 @@ export function StatsPage({
               />
             </label>
             <label>
-              <span>止</span>
+              <span>{t.stats.to}</span>
               <input
                 type="time"
                 value={writingTimeRange.end}
@@ -342,7 +360,7 @@ export function StatsPage({
           points={writingTimePoints}
           yMin={timeBounds.min}
           yMax={timeBounds.max}
-          emptyLabel={isLoading ? "正在读取" : "暂无范围内落笔时间"}
+          emptyLabel={isLoading ? t.stats.loading : t.stats.scatterEmpty}
           onSelectDate={onSelectDate}
         />
       </section>
@@ -392,6 +410,7 @@ function AnnualHeatmap({
   days: DailyDiaryStatistics[];
   onSelectDate: (date: string) => void;
 }) {
+  const { locale, t, numberLocale } = useI18n();
   const [hovered, setHovered] = useState<{
     date: string;
     chars: number;
@@ -454,7 +473,7 @@ function AnnualHeatmap({
 
   const cellSize = 12;
   const gap = 3;
-  const padLeft = 24;
+  const padLeft = locale === "en" ? 30 : 24;
   const padTop = 20;
   const svgWidth = padLeft + totalWeeks * (cellSize + gap) + 8;
   const svgHeight = padTop + 7 * (cellSize + gap) + 8;
@@ -476,13 +495,18 @@ function AnnualHeatmap({
     <div className="heatmap-wrapper">
       <div className="heatmap-meta">
         <span>
-          {year} 年共记录 <strong>{yearDaysCount}</strong> 天 ·{" "}
-          <strong>{formatNumber(yearChars)}</strong> 字
+          {t.stats.heatmapSummaryPrefix(year)}
+          <strong>{yearDaysCount}</strong>
+          {t.stats.heatmapSummaryMid}
+          <strong>{yearChars.toLocaleString(numberLocale)}</strong>
+          {t.stats.heatmapSummaryUnit}
         </span>
         <span className="heatmap-hover-info">
           {hovered
-            ? `${hovered.date} · ${hovered.chars > 0 ? `${formatNumber(hovered.chars)} 字（点击跳转）` : "无记录"}`
-            : "悬浮查看每日字数，点击有记录日期直达日记"}
+            ? hovered.chars > 0
+              ? t.stats.heatmapHoverRecord(hovered.date, hovered.chars)
+              : t.stats.heatmapHoverEmpty(hovered.date)
+            : t.stats.heatmapHoverDefault}
         </span>
       </div>
       <div className="heatmap-scroll">
@@ -490,7 +514,7 @@ function AnnualHeatmap({
           className="heatmap-svg"
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
           role="img"
-          aria-label={`${year}年写作热力图`}
+          aria-label={t.stats.heatmapAria(year)}
         >
           {monthMarkers.map((m) => (
             <text
@@ -499,10 +523,10 @@ function AnnualHeatmap({
               x={padLeft + m.week * (cellSize + gap)}
               y={13}
             >
-              {m.month}月
+              {t.stats.heatmapMonth(m.month)}
             </text>
           ))}
-          {["一", "三", "五", "日"].map((label, i) => (
+          {t.stats.heatmapWeekdays.map((label, i) => (
             <text
               key={label}
               className="heatmap-label"
@@ -532,20 +556,22 @@ function AnnualHeatmap({
               }}
             >
               <title>
-                {cell.date} · {cell.chars > 0 ? `${formatNumber(cell.chars)} 字` : "无记录"}
+                {cell.chars > 0
+                  ? t.stats.heatmapTooltipRecord(cell.date, cell.chars)
+                  : t.stats.heatmapTooltipEmpty(cell.date)}
               </title>
             </rect>
           ))}
         </svg>
       </div>
       <div className="heatmap-legend" aria-hidden="true">
-        <span>少</span>
+        <span>{t.stats.legendLess}</span>
         <i className="heatmap-cell--l0" />
         <i className="heatmap-cell--l1" />
         <i className="heatmap-cell--l2" />
         <i className="heatmap-cell--l3" />
         <i className="heatmap-cell--l4" />
-        <span>多</span>
+        <span>{t.stats.legendMore}</span>
       </div>
     </div>
   );
@@ -560,6 +586,7 @@ function InteractiveTrendChart({
   emptyLabel: string;
   onSelectDate: (date: string) => void;
 }) {
+  const { t } = useI18n();
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
 
   if (points.length === 0) {
@@ -613,20 +640,22 @@ function InteractiveTrendChart({
       <div className="chart-hover-bar">
         {activePoint ? (
           <span>
-            <strong>{activePoint.label}</strong> ·{" "}
-            {formatNumber(activePoint.value)} 字
-            {activePoint.count > 1 ? `（共 ${activePoint.count} 篇）` : ""}
-            {activePoint.targetDate ? " · 点击跳转到日记" : ""}
+            {t.stats.trendHover(
+              activePoint.label,
+              activePoint.value,
+              activePoint.count,
+              Boolean(activePoint.targetDate),
+            )}
           </span>
         ) : (
-          <span>移动鼠标查看周期字数，点击数据点可跳转对应日记</span>
+          <span>{t.stats.trendHoverDefault}</span>
         )}
       </div>
       <svg
         className="line-chart"
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label="字数趋势图"
+        aria-label={t.stats.trendAria}
         onMouseMove={handleMouseMove}
         onMouseLeave={() => setHoverIndex(null)}
         onClick={() => {
@@ -648,7 +677,7 @@ function InteractiveTrendChart({
                 y2={y}
               />
               <text className="line-chart__label" x={8} y={y + 4}>
-                {formatNumber(val)} 字
+                {t.stats.trendAxisValue(val)}
               </text>
             </g>
           );
@@ -693,6 +722,7 @@ function HourlyRhythmChart({
   distribution: number[];
   emptyLabel: string;
 }) {
+  const { t } = useI18n();
   const total = distribution.reduce((sum, v) => sum + v, 0);
   if (total === 0) {
     return <div className="chart-empty">{emptyLabel}</div>;
@@ -705,25 +735,26 @@ function HourlyRhythmChart({
     <div className="rhythm-wrapper">
       <div className="chart-hover-bar">
         <span>
-          高频落笔时段：
+          {t.stats.rhythmPeakPrefix}
           <strong>
             {String(peakHour).padStart(2, "0")}:00 –{" "}
             {String((peakHour + 1) % 24).padStart(2, "0")}:00
           </strong>
-          （共 {formatNumber(maxCount)} 篇，占总记录{" "}
-          {Math.round((maxCount / total) * 100)}%）
+          {t.stats.rhythmPeakSuffix(maxCount, Math.round((maxCount / total) * 100))}
         </span>
       </div>
-      <div className="rhythm-bars" role="img" aria-label="24小时落笔分布">
+      <div className="rhythm-bars" role="img" aria-label={t.stats.rhythmAria}>
         {MIDNIGHT_HOURS_ORDER.map((hour) => {
           const count = distribution[hour] ?? 0;
           const heightPct = Math.max(count > 0 ? 4 : 0, (count / maxCount) * 100);
           const isMidnight = hour === 0;
+          const fromH = String(hour).padStart(2, "0");
+          const toH = String((hour + 1) % 24).padStart(2, "0");
           return (
             <div
               key={hour}
               className={`rhythm-bar-col ${isMidnight ? "is-midnight" : ""}`}
-              title={`${String(hour).padStart(2, "0")}:00 – ${String((hour + 1) % 24).padStart(2, "0")}:00 · ${count} 篇`}
+              title={t.stats.rhythmBarTitle(fromH, toH, count)}
             >
               <div className="rhythm-bar-track">
                 <div
@@ -755,6 +786,7 @@ function WritingTimeScatter({
   emptyLabel: string;
   onSelectDate: (date: string) => void;
 }) {
+  const { t } = useI18n();
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   // Downsample visually if there are > 360 points while keeping full hover fidelity
@@ -803,13 +835,13 @@ function WritingTimeScatter({
     <div className="chart-container">
       <div className="chart-hover-bar">
         {activePoint ? (
-          <span>
-            <strong>{activePoint.date}</strong> · 落笔 {activePoint.label} · 点击跳转日记
-          </span>
+          <span>{t.stats.scatterHover(activePoint.date, activePoint.label)}</span>
         ) : (
           <span>
-            共 {formatNumber(points.length)} 篇落笔记录
-            {points.length > displayPoints.length ? "（已自动采样防卡顿）" : ""}
+            {t.stats.scatterDefault(
+              points.length,
+              points.length > displayPoints.length,
+            )}
           </span>
         )}
       </div>
@@ -817,7 +849,7 @@ function WritingTimeScatter({
         className="line-chart"
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label="每日落笔时间散点图"
+        aria-label={t.stats.scatterAria}
         onMouseMove={handleMouseMove}
         onMouseLeave={() => setHoverIdx(null)}
         onClick={() => {
@@ -868,7 +900,10 @@ function WritingTimeScatter({
   );
 }
 
-function buildAggregatedWordPoints(statistics: DiaryStatistics | null): {
+function buildAggregatedWordPoints(
+  statistics: DiaryStatistics | null,
+  locale: "zh-CN" | "en",
+): {
   points: AggregatedPoint[];
   granularity: "day" | "week" | "month";
 } {
@@ -917,7 +952,7 @@ function buildAggregatedWordPoints(statistics: DiaryStatistics | null): {
       } else {
         buckets.set(weekKey, {
           key: weekKey,
-          label: `${weekKey} 周`,
+          label: locale === "en" ? `Wk ${weekKey}` : `${weekKey} 周`,
           targetDate: day.date,
           value: day.characterCount,
           count: 1,
@@ -1018,10 +1053,6 @@ function formatMinutes(value: number): string {
 
 function formatMidnightOffset(value: number): string {
   return formatMinutes(value < 0 ? 1440 + value : value);
-}
-
-function formatNumber(value: number): string {
-  return numberFormatter.format(value);
 }
 
 function axisLabels(points: Array<{ label: string }>) {

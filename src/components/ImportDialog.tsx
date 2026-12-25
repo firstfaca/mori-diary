@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, Files, X } from "lucide-react";
 import type { ImportFailure, ImportPreview } from "../domain/diary";
 import { formatWrittenAt } from "../lib/dates";
 import { entryExcerpt } from "../lib/text";
+import { useI18n } from "../i18n";
 
 interface ImportDialogProps {
   previews: ImportPreview[];
@@ -21,6 +22,7 @@ export function ImportDialog({
   onConfirm,
   onClose,
 }: ImportDialogProps) {
+  const { t } = useI18n();
   const importable = useMemo(() => previews.filter(canImport), [previews]);
   const [selected, setSelected] = useState<Set<string>>(
     () => new Set(importable.map((preview) => preview.fingerprint)),
@@ -85,14 +87,14 @@ export function ImportDialog({
               <Files size={20} />
             </span>
             <div>
-              <h2 id="import-dialog-title">批量导入预览</h2>
-              <p>找到 {previews.length} 个日记文件，原始 TXT 不会被修改</p>
+              <h2 id="import-dialog-title">{t.importDialog.title}</h2>
+              <p>{t.importDialog.subtitle(previews.length)}</p>
             </div>
           </div>
           <button
             type="button"
             className="icon-button"
-            aria-label="关闭导入预览"
+            aria-label={t.importDialog.closeAria}
             onClick={onClose}
           >
             <X size={18} />
@@ -102,15 +104,15 @@ export function ImportDialog({
         <div className="dialog__content">
           <dl className="import-details">
             <div>
-              <dt>可导入</dt>
-              <dd>{importable.length} 篇</dd>
+              <dt>{t.importDialog.importableLabel}</dt>
+              <dd>{t.importDialog.countEntries(importable.length)}</dd>
             </div>
             <div>
-              <dt>已选择</dt>
-              <dd>{selected.size} 篇</dd>
+              <dt>{t.importDialog.selectedLabel}</dt>
+              <dd>{t.importDialog.countEntries(selected.size)}</dd>
             </div>
             <div>
-              <dt>重复 / 警告</dt>
+              <dt>{t.importDialog.dupWarnLabel}</dt>
               <dd>
                 {duplicateCount} / {warningCount}
               </dd>
@@ -120,18 +122,21 @@ export function ImportDialog({
           {duplicateCount > 0 && (
             <div className="notice notice--warning">
               <AlertCircle size={17} />
-              {duplicateCount} 个重复内容或日期已自动跳过。
+              {t.importDialog.dupNotice(duplicateCount)}
             </div>
           )}
 
           {importable.length > 0 && (
             <div className="notice notice--success">
               <CheckCircle2 size={17} />
-              日期、写作时间和编码已解析；下方标题仅为正文摘要，导入后标题保持为空。
+              {t.importDialog.readyNotice}
             </div>
           )}
 
-          <div className="batch-import-list" aria-label="待导入日记">
+          <div
+            className="batch-import-list"
+            aria-label={t.importDialog.listAria}
+          >
             {previews.map((preview) => {
               const disabled = !canImport(preview);
               return (
@@ -149,11 +154,15 @@ export function ImportDialog({
                   />
                   <div>
                     <div className="batch-import-item__title">
-                      <strong>{preview.suggestedTitle || "无标题日记"}</strong>
+                      <strong>
+                        {preview.suggestedTitle || t.importDialog.untitled}
+                      </strong>
                       <span>
                         {preview.entryDate}
                         {preview.writtenAt
-                          ? ` · 落笔 ${formatWrittenAt(preview.writtenAt)}`
+                          ? t.importDialog.writtenAt(
+                              formatWrittenAt(preview.writtenAt),
+                            )
                           : ""}
                       </span>
                     </div>
@@ -162,7 +171,7 @@ export function ImportDialog({
                       <small>{entryExcerpt(preview.bodyMd)}</small>
                     )}
                     {preview.duplicateEntryId && (
-                      <em>重复内容或日期，已跳过</em>
+                      <em>{t.importDialog.dupSkipped}</em>
                     )}
                     {preview.warnings.map((warning) => (
                       <em key={warning}>{warning}</em>
@@ -193,7 +202,7 @@ export function ImportDialog({
             className="secondary-button"
             onClick={onClose}
           >
-            取消
+            {t.importDialog.cancel}
           </button>
           <button
             type="button"
@@ -201,7 +210,7 @@ export function ImportDialog({
             disabled={selected.size === 0}
             onClick={() => onConfirm([...selected])}
           >
-            导入选中的 {selected.size} 篇
+            {t.importDialog.confirm(selected.size)}
           </button>
         </footer>
       </section>

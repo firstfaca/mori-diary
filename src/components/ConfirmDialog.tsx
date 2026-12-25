@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, X } from "lucide-react";
+import { useI18n } from "../i18n";
 
 export interface ConfirmDialogState {
   title: string;
@@ -18,6 +19,7 @@ interface ConfirmDialogProps {
 }
 
 export function ConfirmDialog({ state, onClose }: ConfirmDialogProps) {
+  const { t } = useI18n();
   const [inputValue, setInputValue] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -106,7 +108,7 @@ export function ConfirmDialog({ state, onClose }: ConfirmDialogProps) {
           <button
             type="button"
             className="icon-button"
-            aria-label="关闭弹窗"
+            aria-label={t.confirm.closeAria}
             disabled={submitting}
             onClick={onClose}
           >
@@ -140,7 +142,7 @@ export function ConfirmDialog({ state, onClose }: ConfirmDialogProps) {
             disabled={submitting}
             onClick={onClose}
           >
-            {state.cancelLabel ?? "取消"}
+            {state.cancelLabel ?? t.confirm.cancel}
           </button>
           <button
             ref={confirmRef}
@@ -151,7 +153,7 @@ export function ConfirmDialog({ state, onClose }: ConfirmDialogProps) {
             disabled={submitting || (isPrompt && !inputValue.trim())}
             onClick={() => void handleConfirm()}
           >
-            {submitting ? "处理中…" : state.confirmLabel}
+            {submitting ? t.confirm.submitting : state.confirmLabel}
           </button>
         </footer>
       </section>

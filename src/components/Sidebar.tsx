@@ -4,6 +4,7 @@ import {
   BookOpen,
   CalendarDays,
   FileInput,
+  Globe,
   HardDrive,
   Heart,
   History,
@@ -17,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import type { EntryFilter, StorageInfo, TagCount } from "../domain/diary";
+import { useI18n } from "../i18n";
 import { Calendar } from "./Calendar";
 
 export type AppView = "diary" | "stats" | "on-this-day";
@@ -51,6 +53,7 @@ interface SidebarProps {
   onRenameTag: (tag: string) => void;
   onDeleteTag: (tag: string) => void;
   onThemeToggle: () => void;
+  onLocaleToggle: () => void;
 }
 
 function isActive(filter: EntryFilter, kind: EntryFilter["kind"]): boolean {
@@ -82,7 +85,9 @@ export const Sidebar = memo(function Sidebar({
   onRenameTag,
   onDeleteTag,
   onThemeToggle,
+  onLocaleToggle,
 }: SidebarProps) {
+  const { t, numberLocale } = useI18n();
   const activeDate = filter.kind === "date" ? filter.date : null;
 
   return (
@@ -101,13 +106,13 @@ export const Sidebar = memo(function Sidebar({
           </div>
           <div className="brand__text">
             <strong>Mori</strong>
-            <span>安静地记录生活</span>
+            <span>{t.brandTagline}</span>
           </div>
           {mobileOpen && (
             <button
               type="button"
               className="icon-button icon-button--small sidebar__mobile-close"
-              aria-label="关闭侧栏"
+              aria-label={t.sidebar.closeNav}
               onClick={onCloseMobile}
             >
               <X size={16} />
@@ -125,11 +130,11 @@ export const Sidebar = memo(function Sidebar({
           data-testid="new-entry"
         >
           <Plus size={17} />
-          <span>写一篇日记</span>
+          <span>{t.sidebar.newEntry}</span>
           <kbd>Ctrl N</kbd>
         </button>
 
-        <nav className="sidebar__nav" aria-label="日记分类">
+        <nav className="sidebar__nav" aria-label={t.sidebar.navLabel}>
           <button
             type="button"
             className={
@@ -141,7 +146,7 @@ export const Sidebar = memo(function Sidebar({
             }}
           >
             <CalendarDays size={16} />
-            <span>今天</span>
+            <span>{t.sidebar.today}</span>
             <small>{counts.today}</small>
           </button>
           <button
@@ -155,8 +160,8 @@ export const Sidebar = memo(function Sidebar({
             }}
           >
             <BookOpen size={16} />
-            <span>全部日记</span>
-            <small>{counts.all.toLocaleString("zh-CN")}</small>
+            <span>{t.sidebar.all}</span>
+            <small>{counts.all.toLocaleString(numberLocale)}</small>
           </button>
           <button
             type="button"
@@ -167,7 +172,7 @@ export const Sidebar = memo(function Sidebar({
             }}
           >
             <History size={16} />
-            <span>那年今日</span>
+            <span>{t.sidebar.onThisDay}</span>
             <small>{onThisDayCount}</small>
           </button>
           <button
@@ -183,7 +188,7 @@ export const Sidebar = memo(function Sidebar({
             }}
           >
             <Heart size={16} />
-            <span>收藏</span>
+            <span>{t.sidebar.favorites}</span>
             <small>{counts.favorites}</small>
           </button>
           <button
@@ -197,7 +202,7 @@ export const Sidebar = memo(function Sidebar({
             }}
           >
             <Trash2 size={16} />
-            <span>回收站</span>
+            <span>{t.sidebar.trash}</span>
             <small>{counts.trash}</small>
           </button>
           <button
@@ -209,8 +214,8 @@ export const Sidebar = memo(function Sidebar({
             }}
           >
             <BarChart3 size={16} />
-            <span>统计</span>
-            <small>{totalCharacterCount.toLocaleString("zh-CN")}</small>
+            <span>{t.sidebar.stats}</span>
+            <small>{totalCharacterCount.toLocaleString(numberLocale)}</small>
           </button>
         </nav>
 
@@ -229,12 +234,12 @@ export const Sidebar = memo(function Sidebar({
 
         <section className="tag-section">
           <div className="sidebar__section-title">
-            <span>标签</span>
+            <span>{t.sidebar.tagsTitle}</span>
             <Tag size={14} />
           </div>
           <div className="tag-section__list">
             {tags.length === 0 ? (
-              <p className="sidebar__empty">还没有标签</p>
+              <p className="sidebar__empty">{t.sidebar.noTags}</p>
             ) : (
               tags.map((tag) => (
                 <div
@@ -263,8 +268,8 @@ export const Sidebar = memo(function Sidebar({
                     <button
                       type="button"
                       className="tag-row__action"
-                      aria-label={`重命名标签 ${tag.name}`}
-                      title="重命名标签"
+                      aria-label={t.sidebar.renameTagAria(tag.name)}
+                      title={t.sidebar.renameTagTitle}
                       onClick={() => onRenameTag(tag.name)}
                     >
                       <Pencil size={12} />
@@ -272,8 +277,8 @@ export const Sidebar = memo(function Sidebar({
                     <button
                       type="button"
                       className="tag-row__action"
-                      aria-label={`删除标签 ${tag.name}`}
-                      title="删除标签"
+                      aria-label={t.sidebar.deleteTagAria(tag.name)}
+                      title={t.sidebar.deleteTagTitle}
                       onClick={() => onDeleteTag(tag.name)}
                     >
                       <X size={12} />
@@ -295,7 +300,7 @@ export const Sidebar = memo(function Sidebar({
               }}
             >
               <FileInput size={15} />
-              <span>导入 TXT 目录</span>
+              <span>{t.sidebar.importTxt}</span>
             </button>
             <button
               type="button"
@@ -305,7 +310,7 @@ export const Sidebar = memo(function Sidebar({
               }}
             >
               <HardDrive size={15} />
-              <span>备份与导出</span>
+              <span>{t.sidebar.backupExport}</span>
             </button>
             <button
               type="button"
@@ -315,32 +320,51 @@ export const Sidebar = memo(function Sidebar({
               }}
             >
               <Settings size={15} />
-              <span>偏好与存储设置</span>
+              <span>{t.sidebar.settings}</span>
             </button>
           </div>
-          <button
-            type="button"
-            className="theme-toggle"
-            onClick={onThemeToggle}
-            aria-label={
-              effectiveTheme === "light" ? "切换深色模式" : "切换浅色模式"
-            }
-          >
-            {effectiveTheme === "light" ? <Moon size={15} /> : <Sun size={15} />}
-            <span>{effectiveTheme === "light" ? "深色模式" : "浅色模式"}</span>
-          </button>
+          <div className="sidebar__quick-toggles">
+            <button
+              type="button"
+              className="theme-toggle"
+              onClick={onThemeToggle}
+              aria-label={
+                effectiveTheme === "light"
+                  ? t.sidebar.switchToDarkAria
+                  : t.sidebar.switchToLightAria
+              }
+            >
+              {effectiveTheme === "light" ? <Moon size={15} /> : <Sun size={15} />}
+              <span>
+                {effectiveTheme === "light"
+                  ? t.sidebar.switchToDark
+                  : t.sidebar.switchToLight}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="theme-toggle locale-toggle"
+              onClick={onLocaleToggle}
+              aria-label={t.sidebar.switchLanguageAria}
+              title={t.sidebar.switchLanguageTitle}
+              data-testid="locale-toggle"
+            >
+              <Globe size={15} />
+              <span>{t.sidebar.switchLanguageLabel}</span>
+            </button>
+          </div>
           <p className="sidebar__status">
             <span>
               {storageInfo
                 ? storageInfo.isDefaultDatabase === false
-                  ? "外部数据库"
-                  : "SQLite 已连接"
-                : "正在连接…"}
+                  ? t.sidebar.statusExternalDb
+                  : t.sidebar.statusConnected
+                : t.sidebar.statusConnecting}
             </span>
             <span>
               {storageInfo
-                ? `${counts.all.toLocaleString("zh-CN")} 篇 · ${storageInfo.journalMode}`
-                : "本机离线存储"}
+                ? t.sidebar.statusSummary(counts.all, storageInfo.journalMode)
+                : t.sidebar.statusOffline}
             </span>
           </p>
         </div>

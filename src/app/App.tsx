@@ -40,6 +40,7 @@ import { useAutoSave } from "../hooks/useAutoSave";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import { useMidnightTick } from "../hooks/useMidnightTick";
 import { useThemeAndSettings } from "../hooks/useThemeAndSettings";
+import { I18nProvider, getMessages } from "../i18n";
 import { downloadTextFile } from "../lib/download";
 import { createId } from "../lib/ids";
 import { countCharacters } from "../lib/text";
@@ -63,8 +64,17 @@ interface AppProps {
 
 export function App({ repository = defaultRepository }: AppProps) {
   const today = useMidnightTick();
-  const { settings, effectiveTheme, hydrateFromServer, updateSettings, cycleTheme } =
-    useThemeAndSettings(repository);
+  const {
+    settings,
+    effectiveTheme,
+    hydrateFromServer,
+    updateSettings,
+    cycleTheme,
+    toggleLocale,
+  } = useThemeAndSettings(repository);
+  const t = useMemo(() => getMessages(settings.locale), [settings.locale]);
+  const tRef = useRef(t);
+  tRef.current = t;
 
   const [meta, setMeta] = useState<LibraryMeta>(emptyMeta);
   const [summaries, setSummaries] = useState<DiaryEntrySummary[]>([]);
@@ -248,6 +258,7 @@ export function App({ repository = defaultRepository }: AppProps) {
     unsavedNewDraft,
     reloadToken,
     autoAppendTimestamp: settings.autoAppendTimestamp,
+    locale: settings.locale,
     activeDates: entryDatesSet,
     onSaved: handleEntrySaved,
     onToast: showToast,
@@ -302,7 +313,7 @@ export function App({ repository = defaultRepository }: AppProps) {
         setStorageError(
           lastError instanceof Error
             ? lastError.message
-            : "本机存储服务连接失败",
+            : tRef.current.toasts.storageConnectFailed,
         );
       }
     }
@@ -372,7 +383,9 @@ export function App({ repository = defaultRepository }: AppProps) {
       .catch((error) => {
         if (!cancelled) {
           setStatisticsError(
-            error instanceof Error ? error.message : "读取统计失败",
+            error instanceof Error
+              ? error.message
+              : tRef.current.toasts.statsLoadFailed,
           );
         }
       })
@@ -477,7 +490,7 @@ export function App({ repository = defaultRepository }: AppProps) {
         setSelectedId(existing.id);
         setEditingEntryId(existing.id);
         await loadFullEntry(existing.id);
-        showToast("今天已经有一篇日记，已打开现有日记。");
+        showToast(tRef.current.toasts.todayExistsOpened);
         return;
       }
 
@@ -499,7 +512,7 @@ export function App({ repository = defaultRepository }: AppProps) {
       setUnsavedNewDraft(newDraft);
       setEditingEntryId(newDraft.id);
     } catch {
-      showToast("新建日记失败，请稍后重试。");
+      showToast(tRef.current.toasts.createFailed);
     }
   }, [flushAutoSave, loadFullEntry, repository, showToast, today]);
 
@@ -550,7 +563,7 @@ export function App({ repository = defaultRepository }: AppProps) {
         setSelectedId(firstId);
         await loadFullEntry(firstId);
       } catch {
-        showToast("读取日记列表失败");
+        showToast(tRef.current.toasts.listLoadFailed);
       }
     },
     [
@@ -585,7 +598,7 @@ export function App({ repository = defaultRepository }: AppProps) {
         setSelectedId(targetId);
         await loadFullEntry(targetId);
       } catch {
-        showToast("打开对应日期日记失败");
+        showToast(tRef.current.toasts.openDateFailed);
       }
     },
     [fetchSummaries, flushAutoSave, loadFullEntry, showToast],
@@ -596,7 +609,7 @@ export function App({ repository = defaultRepository }: AppProps) {
     try {
       const random = await repository.getRandomEntry(selectedId ?? undefined);
       if (!random) {
-        showToast("还没有可以重温的历史日记");
+        showToast(tRef.current.toasts.noRandomEntries);
         return;
       }
       setUnsavedNewDraft(null);
@@ -611,9 +624,9 @@ export function App({ repository = defaultRepository }: AppProps) {
       const [y, m] = random.entryDate.split("-").map(Number);
       setCalendarMonth(new Date(y, (m || 1) - 1, 1));
       await loadFullEntry(random.id);
-      showToast(`重温 ${random.entryDate} 的记录`);
+      showToast(tRef.current.toasts.randomOpened(random.entryDate));
     } catch {
-      showToast("随机重温失败，请重试");
+      showToast(tRef.current.toasts.randomFailed);
     }
   }, [flushAutoSave, loadFullEntry, repository, selectedId, showToast]);
 
@@ -664,10 +677,10 @@ export function App({ repository = defaultRepository }: AppProps) {
       setEditingEntryId(null);
       setRevisionsOpen(false);
       await repository.softDelete(selectedId);
-      showToast("已移到回收站");
+      showToast(tRef.current.toasts.movedToTrash);
       await reloadCurrentView(null);
     } catch {
-      showToast("移到回收站失败，请稍后重试。");
+      showToast(tRef.current.toasts.moveToTrashFailed);
     }
   }, [
     flushAutoSave,
@@ -689,7 +702,7 @@ export function App({ repository = defaultRepository }: AppProps) {
       await repository.restore(selectedId);
       setEditingEntryId(null);
       setFilter({ kind: "all" });
-      showToast("日记已恢复");
+      showToast(tRef.current.toasts.restored);
       const [nextList] = await Promise.all([
         fetchSummaries({ kind: "all" }, "", null, "date"),
         refreshMetaAndOnThisDay(),
@@ -702,9 +715,9 @@ export function App({ repository = defaultRepository }: AppProps) {
       setReloadToken((t) => t + 1);
     } catch (error) {
       if (error instanceof Error && error.message === "ENTRY_DATE_EXISTS") {
-        showToast("恢复失败：该日期已存在另一篇活跃日记。");
+        showToast(tRef.current.toasts.restoreConflict);
       } else {
-        showToast("恢复日记失败，请稍后重试。");
+        showToast(tRef.current.toasts.restoreFailed);
       }
     }
   }, [
@@ -721,19 +734,20 @@ export function App({ repository = defaultRepository }: AppProps) {
       return;
     }
     const targetId = selectedId;
+    const msgs = tRef.current.toasts;
     setConfirmState({
-      title: "永久删除这篇日记",
-      message: "永久删除后将同时清除该日记的修订历史，无法撤销。确定继续吗？",
-      confirmLabel: "永久删除",
+      title: msgs.permDeleteTitle,
+      message: msgs.permDeleteMessage,
+      confirmLabel: msgs.permDeleteConfirm,
       danger: true,
       onConfirm: async () => {
         try {
           await repository.permanentlyDelete(targetId);
           setEditingEntryId(null);
-          showToast("日记已永久删除");
+          showToast(tRef.current.toasts.permDeleted);
           await reloadCurrentView(null);
         } catch {
-          showToast("永久删除失败，请重试。");
+          showToast(tRef.current.toasts.permDeleteFailed);
         }
       },
     });
@@ -741,7 +755,7 @@ export function App({ repository = defaultRepository }: AppProps) {
 
   const handleOpenRevisions = useCallback(async () => {
     if (!selectedEntry) {
-      showToast("新日记尚未保存，暂无历史版本。");
+      showToast(tRef.current.toasts.noRevisionsUnsaved);
       return;
     }
     await flushAutoSave();
@@ -751,7 +765,7 @@ export function App({ repository = defaultRepository }: AppProps) {
       const list = await repository.listRevisions(selectedEntry.id);
       setRevisions(list);
     } catch {
-      showToast("加载历史版本失败");
+      showToast(tRef.current.toasts.revisionsLoadFailed);
       setRevisions([]);
     } finally {
       setIsLoadingRevisions(false);
@@ -763,11 +777,11 @@ export function App({ repository = defaultRepository }: AppProps) {
       if (!selectedEntry) {
         return;
       }
+      const msgs = tRef.current.toasts;
       setConfirmState({
-        title: "恢复历史版本",
-        message:
-          "将把当前日记正文回滚到此历史快照（当前版本也会自动另存为新快照，不会丢失）。确定恢复吗？",
-        confirmLabel: "确认恢复",
+        title: msgs.restoreRevTitle,
+        message: msgs.restoreRevMessage,
+        confirmLabel: msgs.restoreRevConfirm,
         onConfirm: async () => {
           try {
             const restored = await repository.restoreRevision(
@@ -778,9 +792,9 @@ export function App({ repository = defaultRepository }: AppProps) {
             setReloadToken((t) => t + 1);
             setRevisionsOpen(false);
             handleEntrySaved(restored, false);
-            showToast("已恢复到选定历史版本");
+            showToast(tRef.current.toasts.revRestored);
           } catch {
-            showToast("恢复历史版本失败");
+            showToast(tRef.current.toasts.revRestoreFailed);
           }
         },
       });
@@ -791,16 +805,16 @@ export function App({ repository = defaultRepository }: AppProps) {
   const handleExportSingle = useCallback(
     async (format: "md" | "txt") => {
       if (!selectedId || (unsavedNewDraft && !selectedEntry)) {
-        showToast("请先保存日记再导出");
+        showToast(tRef.current.toasts.saveBeforeExport);
         return;
       }
       await flushAutoSave();
       try {
         const result = await repository.exportSingleEntry(selectedId, format);
         downloadTextFile(result.fileName, result.content, result.mimeType);
-        showToast(`已导出 ${result.fileName}`);
+        showToast(tRef.current.toasts.exportedFile(result.fileName));
       } catch {
-        showToast("导出单篇日记失败");
+        showToast(tRef.current.toasts.exportSingleFailed);
       }
     },
     [
@@ -828,27 +842,30 @@ export function App({ repository = defaultRepository }: AppProps) {
         }
         if (result.filePath) {
           showToast(
-            `已导出 PDF（${result.exportedCount ?? 1} 篇）：${result.filePath}`,
+            tRef.current.toasts.exportedPdf(
+              result.exportedCount ?? 1,
+              result.filePath,
+            ),
           );
           return;
         }
         if (result.html) {
           openHtmlForBrowserPrint(result.html);
-          showToast("已在打印预览中打开，请选择「另存为 PDF」");
+          showToast(tRef.current.toasts.openedPrintPreview);
         }
       } catch (error) {
         if (
           error instanceof Error &&
           error.message === "NO_ENTRIES_TO_EXPORT"
         ) {
-          showToast("所选范围内没有可导出的日记");
+          showToast(tRef.current.toasts.pdfNoEntries);
         } else if (
           error instanceof Error &&
           error.message === "INVALID_DATE_RANGE"
         ) {
-          showToast("开始日期不能晚于结束日期");
+          showToast(tRef.current.toasts.pdfInvalidRange);
         } else {
-          showToast("导出 PDF 失败，请重试");
+          showToast(tRef.current.toasts.pdfExportFailed);
         }
       } finally {
         setIsBackupBusy(false);
@@ -859,7 +876,7 @@ export function App({ repository = defaultRepository }: AppProps) {
 
   const handleExportSinglePdf = useCallback(() => {
     if (!selectedId || (unsavedNewDraft && !selectedEntry)) {
-      showToast("请先保存日记再导出 PDF");
+      showToast(tRef.current.toasts.saveBeforeExportPdf);
       return;
     }
     void handleExportPdf({ entryId: selectedId });
@@ -889,9 +906,13 @@ export function App({ repository = defaultRepository }: AppProps) {
       await flushAutoSave();
       const backupPath = await repository.createDatabaseBackup("manual");
       await loadBackups();
-      showToast(`已创建验真快照：${backupPath.split(/[\\/]/).at(-1)}`);
+      showToast(
+        tRef.current.toasts.snapshotCreated(
+          backupPath.split(/[\\/]/).at(-1) ?? backupPath,
+        ),
+      );
     } catch {
-      showToast("创建数据库快照失败");
+      showToast(tRef.current.toasts.snapshotCreateFailed);
     } finally {
       setIsBackupBusy(false);
     }
@@ -900,13 +921,14 @@ export function App({ repository = defaultRepository }: AppProps) {
   const handleRestoreSnapshot = useCallback(
     (backup: BackupInfo) => {
       if (!repository.restoreFromBackup) {
-        showToast("当前模式不支持快照恢复");
+        showToast(tRef.current.toasts.snapshotRestoreUnavailable);
         return;
       }
+      const msgs = tRef.current.toasts;
       setConfirmState({
-        title: "从 SQLite 快照恢复",
-        message: `即将恢复到快照「${backup.fileName}」。恢复前会自动为当前数据库留存一份保险快照，确保数据零损失。确定继续吗？`,
-        confirmLabel: "确认恢复快照",
+        title: msgs.restoreSnapTitle,
+        message: msgs.restoreSnapMessage(backup.fileName),
+        confirmLabel: msgs.restoreSnapConfirm,
         danger: true,
         onConfirm: async () => {
           setIsBackupBusy(true);
@@ -918,12 +940,12 @@ export function App({ repository = defaultRepository }: AppProps) {
             setQuery("");
             setDebouncedQuery("");
             await reloadCurrentView(null);
-            showToast("已从 SQLite 快照成功恢复（已自动留存恢复前保险快照）");
+            showToast(tRef.current.toasts.snapRestored);
           } catch (error) {
             showToast(
-              error instanceof Error
-                ? `恢复失败：${error.message}`
-                : "从快照恢复失败",
+              tRef.current.toasts.snapRestoreFailed(
+                error instanceof Error ? error.message : undefined,
+              ),
             );
           } finally {
             setIsBackupBusy(false);
@@ -937,7 +959,7 @@ export function App({ repository = defaultRepository }: AppProps) {
   const handleExportDirectory = useCallback(
     async (format: "md" | "txt") => {
       if (!repository.exportDirectory) {
-        showToast("当前浏览器模式不支持直接写本地文件夹");
+        showToast(tRef.current.toasts.exportDirUnavailable);
         return;
       }
       setIsBackupBusy(true);
@@ -946,11 +968,14 @@ export function App({ repository = defaultRepository }: AppProps) {
         const result = await repository.exportDirectory(format);
         if (!result.cancelled) {
           showToast(
-            `已导出 ${result.exportedCount ?? 0} 篇日记到 ${result.outputDirectory}`,
+            tRef.current.toasts.exportedDir(
+              result.exportedCount ?? 0,
+              result.outputDirectory ?? "",
+            ),
           );
         }
       } catch {
-        showToast("导出日记目录失败");
+        showToast(tRef.current.toasts.exportDirFailed);
       } finally {
         setIsBackupBusy(false);
       }
@@ -970,13 +995,13 @@ export function App({ repository = defaultRepository }: AppProps) {
         });
         const result = await previewDiaryFiles(files, existingSummaries);
         if (result.previews.length === 0 && result.failures.length === 0) {
-          showToast("所选目录中没有找到 TXT 日记");
+          showToast(tRef.current.toasts.noTxtFound);
           return;
         }
         setImportPreviews(result.previews);
         setImportFailures(result.failures);
       } catch {
-        showToast("读取日记目录失败");
+        showToast(tRef.current.toasts.readDirFailed);
       } finally {
         if (txtInputRef.current) {
           txtInputRef.current.value = "";
@@ -1008,7 +1033,7 @@ export function App({ repository = defaultRepository }: AppProps) {
             title: "",
             bodyMd: preview.bodyMd,
             isFavorite: false,
-            tags: ["导入"],
+            tags: [tRef.current.toasts.importedTag],
             createdAt: now,
             updatedAt: now,
             deletedAt: null,
@@ -1029,12 +1054,12 @@ export function App({ repository = defaultRepository }: AppProps) {
         setFilter({ kind: "all" });
         setEditingEntryId(null);
         showToast(
-          `已导入 ${result.imported} 篇，跳过 ${result.skipped} 篇重复内容或日期`,
+          tRef.current.toasts.importDone(result.imported, result.skipped),
         );
         setStorageInfo(await repository.getStorageInfo());
         await reloadCurrentView(importedItems[0]?.entry.id ?? null);
       } catch {
-        showToast("批量导入事务失败，数据库未写入不完整批次");
+        showToast(tRef.current.toasts.importTxFailed);
       }
     },
     [importPreviews, reloadCurrentView, repository, showToast],
@@ -1042,7 +1067,7 @@ export function App({ repository = defaultRepository }: AppProps) {
 
   const handleOpenDatabase = useCallback(async () => {
     if (!repository.openDatabase) {
-      showToast("当前运行模式不支持打开外部数据库文件");
+      showToast(tRef.current.toasts.openDbUnavailable);
       return;
     }
     await flushAutoSave();
@@ -1064,9 +1089,13 @@ export function App({ repository = defaultRepository }: AppProps) {
       setStatisticsError(null);
       await hydrateFromServer();
       await reloadCurrentView(null);
-      showToast(`已打开数据库：${info.databasePath}`);
+      showToast(tRef.current.toasts.openedDb(info.databasePath));
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "打开数据库失败");
+      showToast(
+        error instanceof Error
+          ? error.message
+          : tRef.current.toasts.openDbFailed,
+      );
     }
   }, [flushAutoSave, hydrateFromServer, reloadCurrentView, repository, showToast]);
 
@@ -1083,20 +1112,21 @@ export function App({ repository = defaultRepository }: AppProps) {
       setView("diary");
       await hydrateFromServer();
       await reloadCurrentView(null);
-      showToast("已切回默认数据库");
+      showToast(tRef.current.toasts.backToDefaultDb);
     } catch {
-      showToast("切回默认数据库失败");
+      showToast(tRef.current.toasts.backToDefaultDbFailed);
     }
   }, [flushAutoSave, hydrateFromServer, reloadCurrentView, repository, showToast]);
 
   const handleRenameTag = useCallback(
     (tag: string) => {
+      const msgs = tRef.current.toasts;
       setConfirmState({
-        title: `重命名标签 #${tag}`,
-        message: "若新标签名已存在，系统会自动合并两者关联的日记。",
-        confirmLabel: "确认重命名",
+        title: msgs.renameTagTitle(tag),
+        message: msgs.renameTagMessage,
+        confirmLabel: msgs.renameTagConfirm,
         inputInitialValue: tag,
-        inputPlaceholder: "输入新的标签名称",
+        inputPlaceholder: msgs.renameTagPlaceholder,
         onConfirm: async (newName) => {
           if (!newName || newName === tag) {
             return;
@@ -1107,9 +1137,9 @@ export function App({ repository = defaultRepository }: AppProps) {
               setFilter({ kind: "tag", tag: newName });
             }
             await reloadCurrentView(selectedId);
-            showToast(`标签已重命名为 #${newName}`);
+            showToast(tRef.current.toasts.tagRenamed(newName));
           } catch {
-            showToast("重命名标签失败");
+            showToast(tRef.current.toasts.tagRenameFailed);
           }
         },
       });
@@ -1119,10 +1149,11 @@ export function App({ repository = defaultRepository }: AppProps) {
 
   const handleDeleteTag = useCallback(
     (tag: string) => {
+      const msgs = tRef.current.toasts;
       setConfirmState({
-        title: `删除标签 #${tag}`,
-        message: "只会移除该标签标记，不会删除任何日记正文。确定删除吗？",
-        confirmLabel: "删除标签",
+        title: msgs.deleteTagTitle(tag),
+        message: msgs.deleteTagMessage,
+        confirmLabel: msgs.deleteTagConfirm,
         danger: true,
         onConfirm: async () => {
           try {
@@ -1131,9 +1162,9 @@ export function App({ repository = defaultRepository }: AppProps) {
               setFilter({ kind: "all" });
             }
             await reloadCurrentView(selectedId);
-            showToast(`已删除标签 #${tag}`);
+            showToast(tRef.current.toasts.tagDeleted(tag));
           } catch {
-            showToast("删除标签失败");
+            showToast(tRef.current.toasts.tagDeleteFailed);
           }
         },
       });
@@ -1169,7 +1200,7 @@ export function App({ repository = defaultRepository }: AppProps) {
       setIsFocusMode(false);
       window.setTimeout(() => {
         const input = document.querySelector<HTMLInputElement>(
-          '[aria-label="搜索日记"]',
+          '[data-testid="search-input"]',
         );
         input?.focus();
         input?.select();
@@ -1248,6 +1279,7 @@ export function App({ repository = defaultRepository }: AppProps) {
   );
 
   return (
+    <I18nProvider locale={settings.locale}>
     <div className={`app-shell ${isFocusMode ? "app-shell--focus" : ""}`}>
       {!isFocusMode && (
         <Sidebar
@@ -1275,6 +1307,7 @@ export function App({ repository = defaultRepository }: AppProps) {
           onRenameTag={handleRenameTag}
           onDeleteTag={handleDeleteTag}
           onThemeToggle={cycleTheme}
+          onLocaleToggle={toggleLocale}
         />
       )}
 
@@ -1352,7 +1385,7 @@ export function App({ repository = defaultRepository }: AppProps) {
         type="file"
         accept=".txt,text/plain"
         multiple
-        aria-label="选择日记目录"
+        aria-label={t.toasts.chooseDirAria}
         onChange={(event) => void handleTxtFiles(event.target.files)}
       />
 
@@ -1420,15 +1453,16 @@ export function App({ repository = defaultRepository }: AppProps) {
 
       {storageError && (
         <div className="storage-error" role="alert">
-          <strong>无法连接本机 SQLite 存储</strong>
+          <strong>{t.toasts.storageErrorTitle}</strong>
           <span>
             {isDesktopRuntime
-              ? `请尝试重启 Mori 日记，并检查 data/mori.db 是否被其他程序锁定。错误：${storageError}`
-              : `请确认本地服务正在运行，然后刷新页面。错误：${storageError}`}
+              ? t.toasts.storageErrorDesktop(storageError)
+              : t.toasts.storageErrorWeb(storageError)}
           </span>
         </div>
       )}
     </div>
+    </I18nProvider>
   );
 }
 

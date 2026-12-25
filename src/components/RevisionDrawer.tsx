@@ -4,6 +4,7 @@ import type { EntryRevision } from "../domain/diary";
 import { formatFullDateTime } from "../lib/dates";
 import { computeLineDiff } from "../lib/diff";
 import { countCharacters } from "../lib/text";
+import { useI18n } from "../i18n";
 
 interface RevisionDrawerProps {
   open: boolean;
@@ -24,6 +25,7 @@ export function RevisionDrawer({
   onRestore,
   onClose,
 }: RevisionDrawerProps) {
+  const { t } = useI18n();
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   useEffect(() => {
@@ -78,20 +80,20 @@ export function RevisionDrawer({
         className="revision-drawer"
         role="dialog"
         aria-modal="true"
-        aria-label="编辑历史版本"
+        aria-label={t.revisions.ariaLabel}
       >
         <header className="revision-drawer__header">
           <div>
             <History size={18} />
             <div>
-              <h2>编辑历史</h2>
-              <p>共保留 {revisions.length} 个历史快照（回滚前会自动保存当前版本）</p>
+              <h2>{t.revisions.title}</h2>
+              <p>{t.revisions.subtitle(revisions.length)}</p>
             </div>
           </div>
           <button
             type="button"
             className="icon-button"
-            aria-label="关闭历史抽屉"
+            aria-label={t.revisions.closeAria}
             onClick={onClose}
           >
             <X size={18} />
@@ -99,15 +101,19 @@ export function RevisionDrawer({
         </header>
 
         {isLoading ? (
-          <div className="revision-drawer__empty">正在加载历史快照…</div>
+          <div className="revision-drawer__empty">{t.revisions.loading}</div>
         ) : revisions.length === 0 ? (
           <div className="revision-drawer__empty">
-            <p>这篇日记还没有历史修订记录。</p>
-            <small>每次修改间隔超过 5 分钟时，系统会自动留存一份历史快照。</small>
+            <p>{t.revisions.emptyTitle}</p>
+            <small>{t.revisions.emptyHint}</small>
           </div>
         ) : (
           <div className="revision-drawer__body">
-            <div className="revision-list" role="listbox" aria-label="快照列表">
+            <div
+              className="revision-list"
+              role="listbox"
+              aria-label={t.revisions.listAria}
+            >
               {revisions.map((rev) => (
                 <button
                   type="button"
@@ -120,7 +126,7 @@ export function RevisionDrawer({
                   onClick={() => setSelectedId(rev.id)}
                 >
                   <strong>{formatFullDateTime(rev.savedAt)}</strong>
-                  <span>{countCharacters(rev.bodyMd)} 字</span>
+                  <span>{t.revisions.charCount(countCharacters(rev.bodyMd))}</span>
                 </button>
               ))}
             </div>
@@ -129,10 +135,8 @@ export function RevisionDrawer({
               <div className="revision-diff">
                 <div className="revision-diff__header">
                   <div>
-                    <strong>与当前内容的差异</strong>
-                    <span>
-                      绿底为该历史版本内容，红底为当前版本独有内容
-                    </span>
+                    <strong>{t.revisions.diffTitle}</strong>
+                    <span>{t.revisions.diffHint}</span>
                   </div>
                   <button
                     type="button"
@@ -140,16 +144,16 @@ export function RevisionDrawer({
                     onClick={() => onRestore(selected)}
                   >
                     <RotateCcw size={14} />
-                    恢复此版本
+                    {t.revisions.restoreButton}
                   </button>
                 </div>
 
                 {selected.title !== currentTitle && (
                   <div className="revision-title-diff">
-                    <span>标题变更：</span>
-                    <del>{currentTitle || "（无标题）"}</del>
+                    <span>{t.revisions.titleChange}</span>
+                    <del>{currentTitle || t.revisions.untitled}</del>
                     <span>→</span>
-                    <ins>{selected.title || "（无标题）"}</ins>
+                    <ins>{selected.title || t.revisions.untitled}</ins>
                   </div>
                 )}
 

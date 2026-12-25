@@ -1,5 +1,6 @@
 import { CalendarDays, Clock3, History, Menu, Shuffle } from "lucide-react";
 import type { OnThisDayItem } from "../domain/diary";
+import { useI18n } from "../i18n";
 import { formatEntryDate, formatWrittenAt } from "../lib/dates";
 
 interface OnThisDayViewProps {
@@ -19,28 +20,27 @@ export function OnThisDayView({
   onRandomEntry,
   onToggleMobileNav,
 }: OnThisDayViewProps) {
+  const { locale, t } = useI18n();
   const month = Number(todayKey.slice(5, 7));
   const day = Number(todayKey.slice(8, 10));
 
   return (
-    <main className="on-this-day-page" aria-label="那年今日">
+    <main className="on-this-day-page" aria-label={t.onThisDay.regionLabel}>
       <header className="on-this-day-page__header">
         <div className="on-this-day-page__title-group">
           {onToggleMobileNav && (
             <button
               type="button"
               className="icon-button mobile-nav-button"
-              aria-label="打开导航侧栏"
+              aria-label={t.onThisDay.openMobileNav}
               onClick={onToggleMobileNav}
             >
               <Menu size={18} />
             </button>
           )}
           <div>
-            <h1>那年今日</h1>
-            <span>
-              {month} 月 {day} 日 · 历年今日共留下 {items.length} 篇记忆
-            </span>
+            <h1>{t.onThisDay.title}</h1>
+            <span>{t.onThisDay.subtitle(month, day, items.length)}</span>
           </div>
         </div>
         <button
@@ -49,26 +49,26 @@ export function OnThisDayView({
           onClick={onRandomEntry}
         >
           <Shuffle size={15} />
-          随机重温一篇
+          {t.onThisDay.randomButton}
         </button>
       </header>
 
       {isLoading ? (
-        <div className="chart-empty">正在翻阅往年今日…</div>
+        <div className="chart-empty">{t.onThisDay.loading}</div>
       ) : items.length === 0 ? (
         <div className="on-this-day-empty">
           <span className="empty-editor__mark">
             <History size={24} />
           </span>
-          <h2>往年的 {month} 月 {day} 日还没有记录</h2>
-          <p>今天写下的文字，会在未来的这一天再次与你重逢。</p>
+          <h2>{t.onThisDay.emptyTitle(month, day)}</h2>
+          <p>{t.onThisDay.emptyDesc}</p>
           <button
             type="button"
             className="secondary-button"
             onClick={onRandomEntry}
           >
             <Shuffle size={15} />
-            随便翻开过去某一天
+            {t.onThisDay.emptyAction}
           </button>
         </div>
       ) : (
@@ -81,25 +81,25 @@ export function OnThisDayView({
               onClick={() => onSelectDate(entry.entryDate)}
             >
               <div className="memory-card__badge">
-                <strong>{yearsAgo} 年前</strong>
+                <strong>{t.onThisDay.yearsAgo(yearsAgo)}</strong>
                 <span>{entry.entryDate.slice(0, 4)}</span>
               </div>
               <div className="memory-card__body">
                 <div className="memory-card__meta">
                   <span>
                     <CalendarDays size={13} />
-                    {formatEntryDate(entry.entryDate, true)}
+                    {formatEntryDate(entry.entryDate, true, locale)}
                   </span>
                   {entry.writtenAt && (
                     <span>
                       <Clock3 size={13} />
-                      落笔 {formatWrittenAt(entry.writtenAt)}
+                      {t.onThisDay.writtenAt(formatWrittenAt(entry.writtenAt))}
                     </span>
                   )}
-                  <span>{entry.charCount.toLocaleString("zh-CN")} 字</span>
+                  <span>{t.onThisDay.charCount(entry.charCount)}</span>
                 </div>
                 {entry.title.trim() && <h3>{entry.title}</h3>}
-                <p>{entry.excerpt || "（无正文摘要）"}</p>
+                <p>{entry.excerpt || t.onThisDay.emptyExcerpt}</p>
               </div>
             </button>
           ))}

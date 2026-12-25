@@ -354,6 +354,8 @@ async function exportPdfDialog(
     throw new Error("NO_ENTRIES_TO_EXPORT");
   }
 
+  const settings = databaseManager.current.getSettings();
+  const isEn = settings.locale === "en";
   const isSingle = Boolean(request.entryId);
   const firstDate = entries[0].entryDate;
   const lastDate = entries[entries.length - 1].entryDate;
@@ -366,25 +368,41 @@ async function exportPdfDialog(
 
   if (isSingle) {
     defaultName = `${entries[0].entryDate}.pdf`;
-    bookTitle = entries[0].title.trim() || `Mori 日记 · ${entries[0].entryDate}`;
+    bookTitle =
+      entries[0].title.trim() ||
+      `${isEn ? "Mori Diary" : "Mori 日记"} · ${entries[0].entryDate}`;
   } else if (request.year) {
-    defaultName = `Mori日记-${request.year}.pdf`;
-    bookTitle = `Mori 日记 · ${request.year} 年`;
-    subtitle = `${spanMin} 至 ${spanMax}`;
+    defaultName = isEn
+      ? `MoriDiary-${request.year}.pdf`
+      : `Mori日记-${request.year}.pdf`;
+    bookTitle = isEn
+      ? `Mori Diary · ${request.year}`
+      : `Mori 日记 · ${request.year} 年`;
+    subtitle = `${spanMin} ${isEn ? "to" : "至"} ${spanMax}`;
   } else if (request.startDate || request.endDate) {
-    defaultName = `Mori日记-${spanMin}_至_${spanMax}.pdf`;
-    bookTitle = "Mori 日记";
-    subtitle = `${spanMin} 至 ${spanMax}`;
+    defaultName = isEn
+      ? `MoriDiary-${spanMin}_to_${spanMax}.pdf`
+      : `Mori日记-${spanMin}_至_${spanMax}.pdf`;
+    bookTitle = isEn ? "Mori Diary" : "Mori 日记";
+    subtitle = `${spanMin} ${isEn ? "to" : "至"} ${spanMax}`;
   } else {
-    defaultName = `Mori日记-合订本-${new Date().toISOString().slice(0, 10)}.pdf`;
-    bookTitle = "Mori 日记";
-    subtitle = `${spanMin} 至 ${spanMax}`;
+    defaultName = isEn
+      ? `MoriDiary-Collection-${new Date().toISOString().slice(0, 10)}.pdf`
+      : `Mori日记-合订本-${new Date().toISOString().slice(0, 10)}.pdf`;
+    bookTitle = isEn ? "Mori Diary" : "Mori 日记";
+    subtitle = `${spanMin} ${isEn ? "to" : "至"} ${spanMax}`;
   }
 
   const saveOptions = {
-    title: isSingle ? "导出单篇日记为 PDF" : "导出 PDF 日记本",
+    title: isSingle
+      ? isEn
+        ? "Export Entry as PDF"
+        : "导出单篇日记为 PDF"
+      : isEn
+        ? "Export PDF Diary Book"
+        : "导出 PDF 日记本",
     defaultPath: defaultName,
-    filters: [{ name: "PDF 文档", extensions: ["pdf"] }],
+    filters: [{ name: isEn ? "PDF Document" : "PDF 文档", extensions: ["pdf"] }],
   } satisfies SaveDialogOptions;
 
   const chosen = mainWindow
@@ -395,11 +413,11 @@ async function exportPdfDialog(
     return { cancelled: true };
   }
 
-  const settings = databaseManager.current.getSettings();
   const html = renderEntriesToPrintHtml(entries, {
     bookTitle,
     subtitle,
     fontFamily: settings.fontFamily,
+    locale: settings.locale,
     isSingleEntry: isSingle,
   });
 

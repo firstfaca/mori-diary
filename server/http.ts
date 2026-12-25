@@ -344,17 +344,24 @@ async function handleApi(
     }
     const settings = database.getSettings();
     const isSingle = Boolean(body.entryId);
+    const isEn = settings.locale === "en";
     const html = renderEntriesToPrintHtml(entries, {
       bookTitle: isSingle
-        ? entries[0].title.trim() || `Mori 日记 · ${entries[0].entryDate}`
+        ? entries[0].title.trim() ||
+          `${isEn ? "Mori Diary" : "Mori 日记"} · ${entries[0].entryDate}`
         : body.year
-          ? `Mori 日记 · ${body.year} 年`
-          : "Mori 日记",
+          ? isEn
+            ? `Mori Diary · ${body.year}`
+            : `Mori 日记 · ${body.year} 年`
+          : isEn
+            ? "Mori Diary"
+            : "Mori 日记",
       subtitle:
         !isSingle && entries.length > 0
-          ? `${entries[0].entryDate} 至 ${entries[entries.length - 1].entryDate}`
+          ? `${entries[0].entryDate} ${isEn ? "to" : "至"} ${entries[entries.length - 1].entryDate}`
           : undefined,
       fontFamily: settings.fontFamily,
+      locale: settings.locale,
       isSingleEntry: isSingle,
     });
     sendJson(response, 200, {

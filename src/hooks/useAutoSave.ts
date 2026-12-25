@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AppRepository } from "../data/apiRepository";
-import type { DiaryEntry, EntryDraft } from "../domain/diary";
+import type { AppLocale, DiaryEntry, EntryDraft } from "../domain/diary";
+import { getMessages } from "../i18n";
 import {
   appendOrReplaceTrailingTimestamp,
   isValidCalendarDateKey,
@@ -70,6 +71,7 @@ interface UseAutoSaveOptions {
   unsavedNewDraft: EntryDraft | null;
   reloadToken: number;
   autoAppendTimestamp: boolean;
+  locale: AppLocale;
   activeDates: Set<string>;
   onSaved: (entry: DiaryEntry, wasCreated: boolean) => void;
   onToast: (message: string) => void;
@@ -81,6 +83,7 @@ export function useAutoSave({
   unsavedNewDraft,
   reloadToken,
   autoAppendTimestamp,
+  locale,
   activeDates,
   onSaved,
   onToast,
@@ -105,6 +108,8 @@ export function useAutoSave({
   activeDatesRef.current = activeDates;
   const autoAppendRef = useRef(autoAppendTimestamp);
   autoAppendRef.current = autoAppendTimestamp;
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
 
   const targetId = unsavedNewDraft?.id ?? selectedEntry?.id ?? null;
 
@@ -184,7 +189,7 @@ export function useAutoSave({
 
       if (!isValidCalendarDateKey(normalized.entryDate)) {
         setSaveState("error");
-        onToastRef.current("日记日期格式无效，请检查后再保存。");
+        onToastRef.current(getMessages(localeRef.current).toasts.invalidDate);
         return false;
       }
 
@@ -246,13 +251,14 @@ export function useAutoSave({
           return true;
         } catch (error) {
           setSaveState("error");
+          const msgs = getMessages(localeRef.current).toasts;
           if (
             error instanceof Error &&
             error.message === "ENTRY_DATE_EXISTS"
           ) {
-            onToastRef.current("这一天已经有一篇日记，不能重复保存。");
+            onToastRef.current(msgs.duplicateDate);
           } else {
-            onToastRef.current("保存新日记失败，请重试。");
+            onToastRef.current(msgs.createEntryFailed);
           }
           return false;
         }
@@ -293,10 +299,11 @@ export function useAutoSave({
         return true;
       } catch (error) {
         setSaveState("error");
+        const msgs = getMessages(localeRef.current).toasts;
         if (error instanceof Error && error.message === "ENTRY_DATE_EXISTS") {
-          onToastRef.current("这一天已经有一篇日记，不能重复保存。");
+          onToastRef.current(msgs.duplicateDate);
         } else {
-          onToastRef.current("自动保存失败，本地草稿仍保留，请点击重试。");
+          onToastRef.current(msgs.autoSaveFailed);
         }
         return false;
       }

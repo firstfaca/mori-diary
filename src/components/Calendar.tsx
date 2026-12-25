@@ -12,6 +12,7 @@ import {
   shiftMonthSafe,
   shiftYearSafe,
 } from "../lib/dates";
+import { useI18n } from "../i18n";
 
 interface CalendarProps {
   month: Date;
@@ -34,6 +35,7 @@ export const Calendar = memo(function Calendar({
   onMonthChange,
   onDateSelect,
 }: CalendarProps) {
+  const { locale, t } = useI18n();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(() => month.getFullYear());
 
@@ -71,16 +73,16 @@ export const Calendar = memo(function Calendar({
   }
 
   return (
-    <section className="calendar" aria-label="日历">
+    <section className="calendar" aria-label={t.calendar.regionLabel}>
       <div className="calendar__header">
         <button
           type="button"
           className="calendar__month-trigger"
           aria-expanded={pickerOpen}
-          aria-label="快速跳转年月"
+          aria-label={t.calendar.quickJumpAria}
           onClick={togglePicker}
         >
-          <strong>{formatMonth(month)}</strong>
+          <strong>{formatMonth(month, locale)}</strong>
           <ChevronDown
             size={14}
             className={pickerOpen ? "is-rotated" : undefined}
@@ -90,7 +92,7 @@ export const Calendar = memo(function Calendar({
           <button
             type="button"
             className="icon-button icon-button--small"
-            aria-label="上一年"
+            aria-label={t.calendar.prevYear}
             onClick={() => moveYear(-1)}
           >
             <ChevronsLeft size={15} />
@@ -98,7 +100,7 @@ export const Calendar = memo(function Calendar({
           <button
             type="button"
             className="icon-button icon-button--small"
-            aria-label="上个月"
+            aria-label={t.calendar.prevMonth}
             onClick={() => moveMonth(-1)}
           >
             <ChevronLeft size={15} />
@@ -106,7 +108,7 @@ export const Calendar = memo(function Calendar({
           <button
             type="button"
             className="icon-button icon-button--small"
-            aria-label="下个月"
+            aria-label={t.calendar.nextMonth}
             onClick={() => moveMonth(1)}
           >
             <ChevronRight size={15} />
@@ -114,7 +116,7 @@ export const Calendar = memo(function Calendar({
           <button
             type="button"
             className="icon-button icon-button--small"
-            aria-label="下一年"
+            aria-label={t.calendar.nextYear}
             onClick={() => moveYear(1)}
           >
             <ChevronsRight size={15} />
@@ -123,7 +125,11 @@ export const Calendar = memo(function Calendar({
       </div>
 
       {pickerOpen ? (
-        <div className="calendar__picker" role="region" aria-label="年月快速选择">
+        <div
+          className="calendar__picker"
+          role="region"
+          aria-label={t.calendar.pickerLabel}
+        >
           <div className="calendar__year-strip">
             {yearOptions.map((year) => (
               <button
@@ -154,7 +160,7 @@ export const Calendar = memo(function Calendar({
                     .join(" ")}
                   onClick={() => selectYearMonth(pickerYear, m - 1)}
                 >
-                  {m}月
+                  {t.calendar.monthLabel(m)}
                 </button>
               );
             })}
@@ -163,7 +169,7 @@ export const Calendar = memo(function Calendar({
       ) : (
         <>
           <div className="calendar__weekdays" aria-hidden="true">
-            {["一", "二", "三", "四", "五", "六", "日"].map((day) => (
+            {t.calendar.weekdays.map((day) => (
               <span key={day}>{day}</span>
             ))}
           </div>

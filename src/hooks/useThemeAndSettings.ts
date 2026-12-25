@@ -36,10 +36,14 @@ function resolveEffectiveTheme(theme: AppSettings["theme"]): "light" | "dark" {
 
 function applySettingsToDocument(settings: AppSettings) {
   const root = document.documentElement;
+  root.lang = settings.locale;
   root.dataset.theme = resolveEffectiveTheme(settings.theme);
   root.dataset.fontFamily = settings.fontFamily;
   root.dataset.editorWidth = settings.editorWidth;
   root.style.setProperty("--editor-font-size", `${settings.fontSize}px`);
+  if (typeof document !== "undefined") {
+    document.title = settings.locale === "en" ? "Mori Diary" : "Mori 日记";
+  }
 }
 
 export function useThemeAndSettings(repository: AppRepository) {
@@ -102,11 +106,18 @@ export function useThemeAndSettings(repository: AppRepository) {
     void updateSettings({ theme: effective === "light" ? "dark" : "light" });
   }, [settings.theme, updateSettings]);
 
+  const toggleLocale = useCallback(() => {
+    void updateSettings({
+      locale: settings.locale === "zh-CN" ? "en" : "zh-CN",
+    });
+  }, [settings.locale, updateSettings]);
+
   return {
     settings,
     effectiveTheme: resolveEffectiveTheme(settings.theme),
     hydrateFromServer,
     updateSettings,
     cycleTheme,
+    toggleLocale,
   };
 }

@@ -109,4 +109,19 @@ describe("exporter (Markdown, TXT, and PDF HTML)", () => {
     expect(html).not.toContain('<section class="book-cover">');
     expect(html).toContain("2026年6月1日 星期一");
   });
+
+  it("renders English book HTML when locale is en", () => {
+    const html = renderEntriesToPrintHtml([sampleEntry()], {
+      bookTitle: "Mori Diary · 2026",
+      subtitle: "2026-06-01 to 2026-06-01",
+      locale: "en",
+      isSingleEntry: false,
+    });
+
+    expect(html).toContain('<html lang="en">');
+    expect(html).toContain("1 entry");
+    expect(html).toContain("Exported ");
+    expect(html).toContain("Monday, June 1, 2026");
+    expect(html).toContain("Written 02:15:30");
+  });
 });

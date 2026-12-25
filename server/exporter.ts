@@ -17,10 +17,49 @@ const WEEKDAYS_ZH = [
   "星期六",
 ];
 
+const WEEKDAYS_EN = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+
+const MONTHS_EN = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
 function weekdayZh(dateKey: string): string {
   const [y, m, d] = dateKey.split("-").map(Number);
   const date = new Date(y, (m || 1) - 1, d || 1);
   return WEEKDAYS_ZH[date.getDay()] ?? "";
+}
+
+function formatPdfDateHeading(
+  dateKey: string,
+  locale: AppSettings["locale"],
+): string {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  if (locale === "en") {
+    const date = new Date(y, (m || 1) - 1, d || 1);
+    const weekday = WEEKDAYS_EN[date.getDay()] ?? "";
+    const monthName = MONTHS_EN[(m || 1) - 1] ?? String(m);
+    return `${weekday}, ${monthName} ${d}, ${y}`;
+  }
+  return `${y}年${m}月${d}日 ${weekdayZh(dateKey)}`;
 }
 
 function escapeYaml(value: string): string {
@@ -132,6 +171,7 @@ export interface PdfHtmlOptions {
   bookTitle: string;
   subtitle?: string;
   fontFamily?: AppSettings["fontFamily"];
+  locale?: AppSettings["locale"];
   isSingleEntry?: boolean;
 }
 
@@ -139,6 +179,8 @@ export function renderEntriesToPrintHtml(
   entries: DiaryEntry[],
   options: PdfHtmlOptions,
 ): string {
+  const locale: AppSettings["locale"] = options.locale === "en" ? "en" : "zh-CN";
+  const numberLocale = locale === "en" ? "en-US" : "zh-CN";
   const fontStack =
     options.fontFamily === "sans"
       ? '"Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif'
@@ -154,6 +196,19 @@ export function renderEntriesToPrintHtml(
   const showYearDividers = !options.isSingleEntry && years.size > 1;
   const exportedDate = new Date().toISOString().slice(0, 10);
 
+  const coverStatsHtml =
+    locale === "en"
+      ? `<span>${entries.length.toLocaleString(numberLocale)} ${entries.length === 1 ? "entry" : "entries"}</span>
+          <span>·</span>
+          <span>${totalChars.toLocaleString(numberLocale)} chars</span>
+          <span>·</span>
+          <span>Exported ${exportedDate}</span>`
+      : `<span>共 ${entries.length.toLocaleString(numberLocale)} 篇</span>
+          <span>·</span>
+          <span>${totalChars.toLocaleString(numberLocale)} 字</span>
+          <span>·</span>
+          <span>导出于 ${exportedDate}</span>`;
+
   const coverHtml = options.isSingleEntry
     ? ""
     : `<section class="book-cover">
@@ -161,11 +216,7 @@ export function renderEntriesToPrintHtml(
         <h1>${escapeHtml(options.bookTitle)}</h1>
         ${options.subtitle ? `<p class="book-cover__subtitle">${escapeHtml(options.subtitle)}</p>` : ""}
         <div class="book-cover__stats">
-          <span>共 ${entries.length.toLocaleString("zh-CN")} 篇</span>
-          <span>·</span>
-          <span>${totalChars.toLocaleString("zh-CN")} 字</span>
-          <span>·</span>
-          <span>导出于 ${exportedDate}</span>
+          ${coverStatsHtml}
         </div>
       </section>`;
 
@@ -176,17 +227,23 @@ export function renderEntriesToPrintHtml(
       let divider = "";
       if (showYearDividers && year !== lastYear) {
         lastYear = year;
-        divider = `<div class="year-divider"><span>${escapeHtml(year)} 年</span></div>`;
+        const yearLabel = locale === "en" ? year : `${year} 年`;
+        divider = `<div class="year-divider"><span>${escapeHtml(yearLabel)}</span></div>`;
       }
 
-      const [y, m, d] = entry.entryDate.split("-");
-      const dateHeading = `${y}年${Number(m)}月${Number(d)}日 ${weekdayZh(entry.entryDate)}`;
+      const dateHeading = formatPdfDateHeading(entry.entryDate, locale);
       const writtenTime = formatWrittenTime(entry.writtenAt);
       const charCount = countDiaryBodyCharacters(entry.bodyMd);
-      const metaParts = [
-        writtenTime ? `落笔 ${writtenTime}` : null,
-        `${charCount.toLocaleString("zh-CN")} 字`,
-      ].filter(Boolean);
+      const metaParts =
+        locale === "en"
+          ? [
+              writtenTime ? `Written ${writtenTime}` : null,
+              `${charCount.toLocaleString(numberLocale)} chars`,
+            ].filter(Boolean)
+          : [
+              writtenTime ? `落笔 ${writtenTime}` : null,
+              `${charCount.toLocaleString(numberLocale)} 字`,
+            ].filter(Boolean);
 
       const tagsHtml =
         entry.tags.length > 0
@@ -211,7 +268,7 @@ export function renderEntriesToPrintHtml(
     .join("\n");
 
   return `<!doctype html>
-<html lang="zh-CN">
+<html lang="${locale}">
 <head>
   <meta charset="UTF-8" />
   <title>${escapeHtml(options.bookTitle)}</title>

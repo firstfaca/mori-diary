@@ -26,6 +26,7 @@ import {
 } from "../lib/dates";
 import { MarkdownView, highlightText } from "../lib/markdown";
 import { countCharacters, normalizeTags } from "../lib/text";
+import { useI18n } from "../i18n";
 
 export type { SaveState };
 
@@ -74,6 +75,7 @@ export function Editor({
   onCompositionStart,
   onCompositionEnd,
 }: EditorProps) {
+  const { locale, t } = useI18n();
   const [tagText, setTagText] = useState("");
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement>(null);
@@ -122,7 +124,7 @@ export function Editor({
       <main className="editor editor--empty" aria-busy="true">
         <div className="empty-editor">
           <span className="empty-editor__mark">M</span>
-          <h2>正在打开日记…</h2>
+          <h2>{t.editor.opening}</h2>
         </div>
       </main>
     );
@@ -133,8 +135,8 @@ export function Editor({
       <main className="editor editor--empty">
         <div className="empty-editor">
           <span className="empty-editor__mark">M</span>
-          <h2>选择一篇日记</h2>
-          <p>或者按 Ctrl + N，给今天留下一点文字。</p>
+          <h2>{t.editor.emptyTitle}</h2>
+          <p>{t.editor.emptyDesc}</p>
         </div>
       </main>
     );
@@ -145,14 +147,14 @@ export function Editor({
 
   const saveLabel =
     saveState === "saving"
-      ? "正在保存…"
+      ? t.editor.saving
       : saveState === "dirty"
-        ? "未保存"
+        ? t.editor.dirty
         : saveState === "error"
-          ? "保存失败 · 点击重试"
+          ? t.editor.saveError
           : lastSavedAt
-            ? `已保存 ${formatUpdatedAt(lastSavedAt)}`
-            : "已保存";
+            ? t.editor.savedAt(formatUpdatedAt(lastSavedAt))
+            : t.editor.saved;
 
   function handleBodyKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (
@@ -195,7 +197,7 @@ export function Editor({
       className={`editor ${isReadOnly ? "editor--readonly" : ""} ${
         isFocusMode ? "editor--focus" : ""
       }`}
-      aria-label="日记编辑器"
+      aria-label={t.editor.regionLabel}
     >
       <header className="editor__toolbar">
         <div className="editor__toolbar-left">
@@ -210,9 +212,9 @@ export function Editor({
             disabled={saveState === "saved" || saveState === "saving"}
             title={
               saveState === "error"
-                ? "点击立即重试保存"
+                ? t.editor.retrySaveTitle
                 : saveState === "dirty"
-                  ? "按 Ctrl+S 可立即保存"
+                  ? t.editor.saveShortcutTitle
                   : undefined
             }
           >
@@ -229,7 +231,11 @@ export function Editor({
           </button>
 
           {!isTrash && (
-            <div className="editor-mode" role="group" aria-label="浏览和编辑模式">
+            <div
+              className="editor-mode"
+              role="group"
+              aria-label={t.editor.modeGroupAria}
+            >
               <button
                 type="button"
                 className={!isEditing ? "is-active" : ""}
@@ -242,7 +248,7 @@ export function Editor({
                 }
               >
                 <BookOpen size={14} />
-                浏览
+                {t.editor.browse}
               </button>
               <button
                 type="button"
@@ -251,7 +257,7 @@ export function Editor({
                 onClick={() => onEditingChange(true)}
               >
                 <Pencil size={14} />
-                编辑
+                {t.editor.edit}
               </button>
             </div>
           )}
@@ -264,8 +270,8 @@ export function Editor({
                 <button
                   type="button"
                   className="icon-button"
-                  title="插入或更新当前落笔时间 (Ctrl+Shift+T)"
-                  aria-label="插入落笔时间"
+                  title={t.editor.insertTimestampTitle}
+                  aria-label={t.editor.insertTimestampAria}
                   onClick={handleInsertTimestamp}
                 >
                   <Clock3 size={17} />
@@ -274,8 +280,10 @@ export function Editor({
               <button
                 type="button"
                 className={`icon-button ${draft.isFavorite ? "is-favorite" : ""}`}
-                title={draft.isFavorite ? "取消收藏" : "收藏"}
-                aria-label={draft.isFavorite ? "取消收藏" : "收藏"}
+                title={draft.isFavorite ? t.editor.unfavorite : t.editor.favorite}
+                aria-label={
+                  draft.isFavorite ? t.editor.unfavorite : t.editor.favorite
+                }
                 onClick={() =>
                   onChange(
                     { ...draft, isFavorite: !draft.isFavorite },
@@ -291,8 +299,8 @@ export function Editor({
               <button
                 type="button"
                 className="icon-button"
-                title="查看编辑历史版本"
-                aria-label="编辑历史"
+                title={t.editor.revisionsTitle}
+                aria-label={t.editor.revisionsAria}
                 onClick={onOpenRevisions}
               >
                 <History size={17} />
@@ -301,8 +309,8 @@ export function Editor({
                 <button
                   type="button"
                   className="icon-button"
-                  title="导出当前日记"
-                  aria-label="导出当前日记"
+                  title={t.editor.exportTitle}
+                  aria-label={t.editor.exportTitle}
                   aria-expanded={exportMenuOpen}
                   onClick={() => setExportMenuOpen((v) => !v)}
                 >
@@ -319,7 +327,7 @@ export function Editor({
                       }}
                     >
                       <FileDown size={14} />
-                      导出 PDF (.pdf)
+                      {t.editor.exportPdf}
                     </button>
                     <button
                       type="button"
@@ -329,7 +337,7 @@ export function Editor({
                         onExportSingle("md");
                       }}
                     >
-                      导出 Markdown (.md)
+                      {t.editor.exportMd}
                     </button>
                     <button
                       type="button"
@@ -339,7 +347,7 @@ export function Editor({
                         onExportSingle("txt");
                       }}
                     >
-                      导出纯文本 (.txt)
+                      {t.editor.exportTxt}
                     </button>
                   </div>
                 )}
@@ -348,9 +356,13 @@ export function Editor({
                 type="button"
                 className="icon-button"
                 title={
-                  isFocusMode ? "退出专注模式 (Ctrl+\\)" : "专注模式 (Ctrl+\\)"
+                  isFocusMode
+                    ? t.editor.exitFocusTitle
+                    : t.editor.enterFocusTitle
                 }
-                aria-label={isFocusMode ? "退出专注模式" : "专注模式"}
+                aria-label={
+                  isFocusMode ? t.editor.exitFocusAria : t.editor.enterFocusAria
+                }
                 onClick={onToggleFocusMode}
               >
                 {isFocusMode ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
@@ -359,8 +371,8 @@ export function Editor({
                 <button
                   type="button"
                   className="icon-button"
-                  title="立即保存 (Ctrl+S)"
-                  aria-label="立即保存"
+                  title={t.editor.saveNowTitle}
+                  aria-label={t.editor.saveNowAria}
                   onClick={onSave}
                 >
                   <Save size={17} />
@@ -369,8 +381,8 @@ export function Editor({
               <button
                 type="button"
                 className="icon-button"
-                title="移到回收站"
-                aria-label="移到回收站"
+                title={t.editor.moveToTrash}
+                aria-label={t.editor.moveToTrash}
                 onClick={onDelete}
               >
                 <Trash2 size={17} />
@@ -381,7 +393,7 @@ export function Editor({
             <>
               <button type="button" className="text-button" onClick={onRestore}>
                 <RotateCcw size={16} />
-                恢复
+                {t.editor.restore}
               </button>
               <button
                 type="button"
@@ -389,7 +401,7 @@ export function Editor({
                 onClick={onPermanentlyDelete}
               >
                 <Trash2 size={16} />
-                永久删除
+                {t.editor.deletePermanently}
               </button>
             </>
           )}
@@ -401,12 +413,12 @@ export function Editor({
           {isReadOnly ? (
             <div className="editor__readonly-date">
               <CalendarDays size={15} />
-              <span>{formatEntryDate(draft.entryDate, true)}</span>
+              <span>{formatEntryDate(draft.entryDate, true, locale)}</span>
             </div>
           ) : (
             <label>
               <CalendarDays size={15} />
-              <span className="sr-only">日记日期</span>
+              <span className="sr-only">{t.editor.entryDateLabel}</span>
               <input
                 type="date"
                 value={draft.entryDate}
@@ -420,10 +432,10 @@ export function Editor({
             {draft.writtenAt && (
               <time dateTime={draft.writtenAt}>
                 <Clock3 size={13} />
-                落笔 {formatWrittenAt(draft.writtenAt)}
+                {t.editor.writtenAt(formatWrittenAt(draft.writtenAt))}
               </time>
             )}
-            <span>{charCount.toLocaleString("zh-CN")} 字</span>
+            <span>{t.editor.charCount(charCount)}</span>
           </div>
         </div>
 
@@ -445,13 +457,13 @@ export function Editor({
             )}
             <article
               className="editor__reading-pane"
-              aria-label="日记正文"
+              aria-label={t.editor.bodyAria}
               onDoubleClick={() => {
                 if (!isTrash) {
                   onEditingChange(true);
                 }
               }}
-              title={isTrash ? undefined : "双击可快速进入编辑模式"}
+              title={isTrash ? undefined : t.editor.doubleClickHint}
             >
               <MarkdownView
                 content={draft.bodyMd}
@@ -469,19 +481,19 @@ export function Editor({
               }
               onCompositionStart={onCompositionStart}
               onCompositionEnd={onCompositionEnd}
-              placeholder="标题（可选）"
-              aria-label="日记标题"
+              placeholder={t.editor.titlePlaceholder}
+              aria-label={t.editor.titleAria}
             />
 
             <div className="editor__metadata">
               <label className="tag-input">
-                <span>标签</span>
+                <span>{t.editor.tagsLabel}</span>
                 <input
                   value={tagText}
                   onChange={(event) => handleTagInputChange(event.target.value)}
                   onBlur={() => setTagText(normalizeTags(tagText).join(", "))}
-                  placeholder="日常, 阅读（逗号分隔）"
-                  aria-label="日记标签"
+                  placeholder={t.editor.tagsPlaceholder}
+                  aria-label={t.editor.tagsAria}
                 />
               </label>
             </div>
@@ -496,8 +508,8 @@ export function Editor({
               onKeyDown={handleBodyKeyDown}
               onCompositionStart={onCompositionStart}
               onCompositionEnd={onCompositionEnd}
-              placeholder="今天发生了什么？"
-              aria-label="日记正文"
+              placeholder={t.editor.bodyPlaceholder}
+              aria-label={t.editor.bodyAria}
               spellCheck={false}
             />
           </>

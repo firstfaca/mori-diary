@@ -8,6 +8,7 @@ import {
   X,
 } from "lucide-react";
 import type { AppSettings, StorageInfo } from "../domain/diary";
+import { useI18n } from "../i18n";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -30,6 +31,8 @@ export function SettingsDialog({
   onOpenDefaultDatabase,
   onClose,
 }: SettingsDialogProps) {
+  const { t } = useI18n();
+
   useEffect(() => {
     if (!open) {
       return;
@@ -70,14 +73,14 @@ export function SettingsDialog({
               <Settings size={20} />
             </span>
             <div>
-              <h2 id="settings-dialog-title">偏好与存储设置</h2>
-              <p>所有偏好直接保存在本地数据库，完全离线运行</p>
+              <h2 id="settings-dialog-title">{t.settings.title}</h2>
+              <p>{t.settings.subtitle}</p>
             </div>
           </div>
           <button
             type="button"
             className="icon-button"
-            aria-label="关闭设置"
+            aria-label={t.settings.closeAria}
             onClick={onClose}
           >
             <X size={18} />
@@ -86,19 +89,51 @@ export function SettingsDialog({
 
         <div className="dialog__content settings-body">
           <section className="settings-group">
-            <h3>外观与阅读排版</h3>
+            <h3>{t.settings.groupAppearance}</h3>
 
             <div className="settings-row">
               <div>
-                <strong>主题风格</strong>
-                <span>支持跟随 Windows 系统深浅色自动切换</span>
+                <strong>{t.settings.languageTitle}</strong>
+                <span>{t.settings.languageDesc}</span>
               </div>
-              <div className="segmented-control" role="group" aria-label="主题">
+              <div
+                className="segmented-control"
+                role="group"
+                aria-label={t.settings.languageAria}
+              >
                 {(
                   [
-                    ["system", "跟随系统"],
-                    ["light", "浅色纸面"],
-                    ["dark", "深色松林"],
+                    ["zh-CN", "简体中文"],
+                    ["en", "English"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    type="button"
+                    key={value}
+                    className={settings.locale === value ? "is-active" : ""}
+                    onClick={() => onUpdateSettings({ locale: value })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="settings-row">
+              <div>
+                <strong>{t.settings.themeTitle}</strong>
+                <span>{t.settings.themeDesc}</span>
+              </div>
+              <div
+                className="segmented-control"
+                role="group"
+                aria-label={t.settings.themeAria}
+              >
+                {(
+                  [
+                    ["system", t.settings.themeSystem],
+                    ["light", t.settings.themeLight],
+                    ["dark", t.settings.themeDark],
                   ] as const
                 ).map(([value, label]) => (
                   <button
@@ -115,15 +150,19 @@ export function SettingsDialog({
 
             <div className="settings-row">
               <div>
-                <strong>正文字体</strong>
-                <span>中英混排自动适配清晰系统字体</span>
+                <strong>{t.settings.fontTitle}</strong>
+                <span>{t.settings.fontDesc}</span>
               </div>
-              <div className="segmented-control" role="group" aria-label="字体">
+              <div
+                className="segmented-control"
+                role="group"
+                aria-label={t.settings.fontAria}
+              >
                 {(
                   [
-                    ["serif", "温润衬线"],
-                    ["sans", "现代无衬线"],
-                    ["kai", "手账楷体"],
+                    ["serif", t.settings.fontSerif],
+                    ["sans", t.settings.fontSans],
+                    ["kai", t.settings.fontKai],
                   ] as const
                 ).map(([value, label]) => (
                   <button
@@ -140,41 +179,41 @@ export function SettingsDialog({
 
             <div className="settings-row">
               <div>
-                <strong>正文字号（{settings.fontSize} px）</strong>
-                <span>调整阅读与书写时的正文文字大小</span>
+                <strong>{t.settings.fontSizeTitle(settings.fontSize)}</strong>
+                <span>{t.settings.fontSizeDesc}</span>
               </div>
               <div className="settings-range">
-                <span>小</span>
+                <span>{t.settings.fontSizeSmall}</span>
                 <input
                   type="range"
                   min={14}
                   max={22}
                   step={1}
                   value={settings.fontSize}
-                  aria-label="正文字号"
+                  aria-label={t.settings.fontSizeAria}
                   onChange={(event) =>
                     onUpdateSettings({ fontSize: Number(event.target.value) })
                   }
                 />
-                <span>大</span>
+                <span>{t.settings.fontSizeLarge}</span>
               </div>
             </div>
 
             <div className="settings-row">
               <div>
-                <strong>纸面版心宽度</strong>
-                <span>控制长文行长，减少眼球换行疲劳</span>
+                <strong>{t.settings.widthTitle}</strong>
+                <span>{t.settings.widthDesc}</span>
               </div>
               <div
                 className="segmented-control"
                 role="group"
-                aria-label="纸面宽度"
+                aria-label={t.settings.widthAria}
               >
                 {(
                   [
-                    ["compact", "紧凑"],
-                    ["comfortable", "适中"],
-                    ["wide", "宽幅"],
+                    ["compact", t.settings.widthCompact],
+                    ["comfortable", t.settings.widthComfortable],
+                    ["wide", t.settings.widthWide],
                   ] as const
                 ).map(([value, label]) => (
                   <button
@@ -193,12 +232,12 @@ export function SettingsDialog({
           </section>
 
           <section className="settings-group">
-            <h3>写作与自动备份</h3>
+            <h3>{t.settings.groupWriting}</h3>
 
             <label className="settings-row settings-row--toggle">
               <div>
-                <strong>新日记首次保存自动附加落笔时间</strong>
-                <span>自动在正文末尾补全当前 [HH:mm:ss] 时间戳</span>
+                <strong>{t.settings.autoTimestampTitle}</strong>
+                <span>{t.settings.autoTimestampDesc}</span>
               </div>
               <input
                 type="checkbox"
@@ -213,10 +252,9 @@ export function SettingsDialog({
 
             <label className="settings-row settings-row--toggle">
               <div>
-                <strong>启用每日无感自动备份</strong>
+                <strong>{t.settings.autoBackupTitle}</strong>
                 <span>
-                  启动时若数据有更新自动生成验真快照，并保留最近{" "}
-                  {settings.autoBackupRetentionDays} 份日快照及历史月归档
+                  {t.settings.autoBackupDesc(settings.autoBackupRetentionDays)}
                 </span>
               </div>
               <input
@@ -230,7 +268,7 @@ export function SettingsDialog({
           </section>
 
           <section className="settings-group">
-            <h3>当前数据库与隐私边界</h3>
+            <h3>{t.settings.groupDatabase}</h3>
             {storageInfo && (
               <div className="storage-card">
                 <div className="storage-card__path">
@@ -238,9 +276,11 @@ export function SettingsDialog({
                   <div>
                     <strong>{storageInfo.databasePath}</strong>
                     <span>
-                      Schema v{storageInfo.schemaVersion} ·{" "}
-                      {storageInfo.entryCount.toLocaleString("zh-CN")} 篇 ·{" "}
-                      {storageInfo.journalMode}
+                      {t.settings.dbMeta(
+                        storageInfo.schemaVersion,
+                        storageInfo.entryCount,
+                        storageInfo.journalMode,
+                      )}
                     </span>
                   </div>
                 </div>
@@ -252,7 +292,7 @@ export function SettingsDialog({
                       onClick={onOpenDatabase}
                     >
                       <FolderOpen size={14} />
-                      切换数据库
+                      {t.settings.switchDb}
                     </button>
                     {storageInfo.isDefaultDatabase === false && (
                       <button
@@ -261,7 +301,7 @@ export function SettingsDialog({
                         onClick={onOpenDefaultDatabase}
                       >
                         <RotateCcw size={14} />
-                        切回默认库
+                        {t.settings.backToDefaultDb}
                       </button>
                     )}
                   </div>
@@ -272,11 +312,10 @@ export function SettingsDialog({
             <div className="notice notice--warning">
               <ShieldAlert size={17} />
               <span>
-                <strong>安全边界说明：</strong>
-                Mori 完全离线运行、零联网上传；当前 SQLite
-                数据库为本地明文文件，拥有本机系统账户或磁盘访问权限的人可直接读取{" "}
-                <code>data/mori.db</code>。请结合系统账户锁屏、BitLocker
-                全盘加密与定期异地备份保护隐私。
+                <strong>{t.settings.privacyLead}</strong>
+                {t.settings.privacyBodyBeforeCode}
+                <code>data/mori.db</code>
+                {t.settings.privacyBodyAfterCode}
               </span>
             </div>
           </section>

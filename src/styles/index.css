@@ -774,6 +774,28 @@ input {
   font-size: 13px;
 }
 
+.sidebar__quick-toggles {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.sidebar__quick-toggles .theme-toggle {
+  margin-top: 0;
+}
+
+.locale-toggle {
+  width: auto;
+  padding: 0 10px;
+  gap: 5px;
+  font-weight: 500;
+}
+
+.locale-toggle span {
+  flex: none;
+}
+
 .theme-toggle {
   margin-top: 2px;
 }

@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import type { BackupInfo, PdfExportRequest, StorageInfo } from "../domain/diary";
+import { useI18n } from "../i18n";
 import { formatFullDateTime } from "../lib/dates";
 import { formatBytes } from "../lib/text";
 
@@ -29,14 +30,6 @@ interface BackupDialogProps {
   onClose: () => void;
 }
 
-const reasonLabels: Record<string, string> = {
-  manual: "手动备份",
-  "auto-daily": "每日自动备份",
-  "pre-upgrade": "升级前归档",
-  "before-snapshot-restore": "快照恢复前保险",
-  "before-v4-schema-upgrade": "结构升级前保险",
-};
-
 type PdfScope = "all" | "year" | "range";
 
 export function BackupDialog({
@@ -54,6 +47,7 @@ export function BackupDialog({
   onExportPdfBook,
   onClose,
 }: BackupDialogProps) {
+  const { t } = useI18n();
   const [pdfScope, setPdfScope] = useState<PdfScope>("year");
   const [pdfYear, setPdfYear] = useState<number>(
     () => availableYears[0] ?? new Date().getFullYear(),
@@ -124,18 +118,18 @@ export function BackupDialog({
               <HardDrive size={20} />
             </span>
             <div>
-              <h2 id="backup-dialog-title">备份与开放导出中心</h2>
+              <h2 id="backup-dialog-title">{t.backup.title}</h2>
               <p>
                 {storageInfo
-                  ? `快照目录：${storageInfo.backupDirectory}`
-                  : "所有快照均经过 SQLite 完整性校验"}
+                  ? t.backup.subtitleWithPath(storageInfo.backupDirectory)
+                  : t.backup.subtitleDefault}
               </p>
             </div>
           </div>
           <button
             type="button"
             className="icon-button"
-            aria-label="关闭备份中心"
+            aria-label={t.backup.closeAria}
             disabled={isBusy}
             onClick={onClose}
           >
@@ -153,8 +147,8 @@ export function BackupDialog({
             >
               <DatabaseBackup size={18} />
               <div>
-                <strong>立即创建 SQLite 快照</strong>
-                <span>完整保留正文、标签与修订历史</span>
+                <strong>{t.backup.createSnapshotTitle}</strong>
+                <span>{t.backup.createSnapshotDesc}</span>
               </div>
             </button>
 
@@ -168,8 +162,8 @@ export function BackupDialog({
                 >
                   <FolderOutput size={18} />
                   <div>
-                    <strong>导出 Markdown 文件夹</strong>
-                    <span>按年份目录生成 .md（含元数据头）</span>
+                    <strong>{t.backup.exportMdTitle}</strong>
+                    <span>{t.backup.exportMdDesc}</span>
                   </div>
                 </button>
                 <button
@@ -180,23 +174,24 @@ export function BackupDialog({
                 >
                   <FileText size={18} />
                   <div>
-                    <strong>导出纯文本 TXT 文件夹</strong>
-                    <span>按 YYYY-M 目录生成纯文本归档</span>
+                    <strong>{t.backup.exportTxtTitle}</strong>
+                    <span>{t.backup.exportTxtDesc}</span>
                   </div>
                 </button>
               </>
             )}
           </div>
 
-          <section className="pdf-export-card" aria-label="导出 PDF 日记本">
+          <section
+            className="pdf-export-card"
+            aria-label={t.backup.pdfSectionAria}
+          >
             <div className="pdf-export-card__header">
               <div>
                 <FileDown size={17} />
                 <div>
-                  <h3>导出 PDF 日记本（合订本）</h3>
-                  <p>
-                    生成原生矢量排版 A4 PDF，带封面摘要、年份分隔与页码；单篇导出可在编辑器右上角菜单触发
-                  </p>
+                  <h3>{t.backup.pdfTitle}</h3>
+                  <p>{t.backup.pdfDesc}</p>
                 </div>
               </div>
               <button
@@ -206,38 +201,42 @@ export function BackupDialog({
                 onClick={handleTriggerPdfExport}
               >
                 <FileDown size={14} />
-                {isBusy ? "正在生成…" : "导出 PDF"}
+                {isBusy ? t.backup.pdfExportBusy : t.backup.pdfExportAction}
               </button>
             </div>
 
             <div className="pdf-export-card__controls">
-              <div className="segmented-control" role="group" aria-label="PDF 导出范围">
+              <div
+                className="segmented-control"
+                role="group"
+                aria-label={t.backup.pdfScopeAria}
+              >
                 <button
                   type="button"
                   className={pdfScope === "year" ? "is-active" : ""}
                   onClick={() => setPdfScope("year")}
                 >
-                  按年份
+                  {t.backup.pdfScopeYear}
                 </button>
                 <button
                   type="button"
                   className={pdfScope === "range" ? "is-active" : ""}
                   onClick={() => setPdfScope("range")}
                 >
-                  自定义范围
+                  {t.backup.pdfScopeRange}
                 </button>
                 <button
                   type="button"
                   className={pdfScope === "all" ? "is-active" : ""}
                   onClick={() => setPdfScope("all")}
                 >
-                  全部日记
+                  {t.backup.pdfScopeAll}
                 </button>
               </div>
 
               {pdfScope === "year" && (
                 <select
-                  aria-label="选择导出年份"
+                  aria-label={t.backup.pdfYearAria}
                   className="pdf-select"
                   value={pdfYear}
                   onChange={(event) => setPdfYear(Number(event.target.value))}
@@ -247,7 +246,7 @@ export function BackupDialog({
                     : [new Date().getFullYear()]
                   ).map((year) => (
                     <option key={year} value={year}>
-                      {year} 年
+                      {t.backup.pdfYearOption(year)}
                     </option>
                   ))}
                 </select>
@@ -257,14 +256,14 @@ export function BackupDialog({
                 <div className="pdf-range-inputs">
                   <input
                     type="date"
-                    aria-label="PDF 开始日期"
+                    aria-label={t.backup.pdfStartAria}
                     value={pdfStartDate}
                     onChange={(event) => setPdfStartDate(event.target.value)}
                   />
-                  <span>至</span>
+                  <span>{t.backup.pdfRangeTo}</span>
                   <input
                     type="date"
-                    aria-label="PDF 结束日期"
+                    aria-label={t.backup.pdfEndAria}
                     value={pdfEndDate}
                     onChange={(event) => setPdfEndDate(event.target.value)}
                   />
@@ -272,15 +271,15 @@ export function BackupDialog({
               )}
 
               <select
-                aria-label="PDF 排序方式"
+                aria-label={t.backup.pdfOrderAria}
                 className="pdf-select"
                 value={pdfOrder}
                 onChange={(event) =>
                   setPdfOrder(event.target.value as "asc" | "desc")
                 }
               >
-                <option value="asc">正序（从早到晚，适合成书阅读）</option>
-                <option value="desc">倒序（最新日期在前）</option>
+                <option value="asc">{t.backup.pdfOrderAsc}</option>
+                <option value="desc">{t.backup.pdfOrderDesc}</option>
               </select>
             </div>
           </section>
@@ -288,14 +287,12 @@ export function BackupDialog({
           <div className="backup-list-section">
             <div className="backup-list-section__title">
               <ShieldCheck size={15} />
-              <h3>本地 SQLite 完整快照（{backups.length} 份）</h3>
+              <h3>{t.backup.snapshotsHeading(backups.length)}</h3>
             </div>
             {isLoading ? (
-              <p className="backup-empty">正在读取本地备份列表…</p>
+              <p className="backup-empty">{t.backup.snapshotsLoading}</p>
             ) : backups.length === 0 ? (
-              <p className="backup-empty">
-                还没有数据库快照。点击上方「立即创建 SQLite 快照」为日记加上双保险。
-              </p>
+              <p className="backup-empty">{t.backup.snapshotsEmpty}</p>
             ) : (
               <div className="backup-list">
                 {backups.map((backup) => (
@@ -303,7 +300,7 @@ export function BackupDialog({
                     <div className="backup-row__info">
                       <strong>{backup.fileName}</strong>
                       <span>
-                        {reasonLabels[backup.reason] ?? backup.reason} ·{" "}
+                        {t.backup.reasons[backup.reason] ?? backup.reason} ·{" "}
                         {formatFullDateTime(backup.createdAt)} ·{" "}
                         {formatBytes(backup.sizeBytes)}
                       </span>
@@ -316,7 +313,7 @@ export function BackupDialog({
                         onClick={() => onRestoreSnapshot(backup)}
                       >
                         <RotateCcw size={14} />
-                        从此快照恢复
+                        {t.backup.restoreAction}
                       </button>
                     )}
                   </div>

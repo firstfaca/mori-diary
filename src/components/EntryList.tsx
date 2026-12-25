@@ -14,6 +14,7 @@ import {
   formatWrittenAt,
 } from "../lib/dates";
 import { highlightText } from "../lib/markdown";
+import { useI18n, type AppMessages } from "../i18n";
 
 interface EntryListProps {
   entries: DiaryEntrySummary[];
@@ -35,20 +36,20 @@ interface EntryListProps {
 const ITEM_HEIGHT = 124;
 const OVERSCAN = 6;
 
-function filterTitle(filter: EntryFilter): string {
+function filterTitle(filter: EntryFilter, t: AppMessages): string {
   switch (filter.kind) {
     case "today":
-      return "今天";
+      return t.entryList.filterToday;
     case "favorites":
-      return "收藏";
+      return t.entryList.filterFavorites;
     case "trash":
-      return "回收站";
+      return t.entryList.filterTrash;
     case "tag":
       return `# ${filter.tag}`;
     case "date":
       return filter.date;
     default:
-      return "全部日记";
+      return t.entryList.filterAll;
   }
 }
 
@@ -68,6 +69,7 @@ export const EntryList = memo(function EntryList({
   onRandomEntry,
   onToggleMobileNav,
 }: EntryListProps) {
+  const { locale, t } = useI18n();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -136,29 +138,29 @@ export const EntryList = memo(function EntryList({
     (availableYears.length > 1 || Boolean(query.trim()) || selectedYear !== null);
 
   return (
-    <section className="entry-list-panel" aria-label="日记列表">
+    <section className="entry-list-panel" aria-label={t.entryList.regionLabel}>
       <header className="entry-list-panel__header">
         <div className="entry-list-panel__title-group">
           {onToggleMobileNav && (
             <button
               type="button"
               className="icon-button mobile-nav-button"
-              aria-label="打开导航侧栏"
+              aria-label={t.entryList.openMobileNav}
               onClick={onToggleMobileNav}
             >
               <Menu size={18} />
             </button>
           )}
           <div>
-            <h1>{filterTitle(filter)}</h1>
-            <span>{entries.length.toLocaleString("zh-CN")} 篇记录</span>
+            <h1>{filterTitle(filter, t)}</h1>
+            <span>{t.entryList.countLabel(entries.length)}</span>
           </div>
         </div>
         <button
           type="button"
           className="icon-button"
-          title="随机重温一篇过去日记"
-          aria-label="随机重温"
+          title={t.entryList.randomTitle}
+          aria-label={t.entryList.randomAria}
           onClick={onRandomEntry}
         >
           <Shuffle size={16} />
@@ -169,15 +171,16 @@ export const EntryList = memo(function EntryList({
         <Search size={16} />
         <input
           type="search"
+          data-testid="search-input"
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
-          placeholder="搜索标题、正文或标签（空格分隔多词）"
-          aria-label="搜索日记"
+          placeholder={t.entryList.searchPlaceholder}
+          aria-label={t.entryList.searchAria}
         />
         {query && (
           <button
             type="button"
-            aria-label="清空搜索"
+            aria-label={t.entryList.clearSearchAria}
             onClick={() => onQueryChange("")}
           >
             <X size={15} />
@@ -186,10 +189,13 @@ export const EntryList = memo(function EntryList({
       </label>
 
       {showFilterRow && (
-        <div className="entry-list-filters" aria-label="年份与排序筛选">
+        <div
+          className="entry-list-filters"
+          aria-label={t.entryList.filterRowAria}
+        >
           {availableYears.length > 1 && (
             <select
-              aria-label="按年份筛选"
+              aria-label={t.entryList.filterYearAria}
               value={selectedYear ?? ""}
               onChange={(event) =>
                 onYearChange(
@@ -197,10 +203,10 @@ export const EntryList = memo(function EntryList({
                 )
               }
             >
-              <option value="">全部年份</option>
+              <option value="">{t.entryList.allYears}</option>
               {availableYears.map((year) => (
                 <option key={year} value={year}>
-                  {year} 年
+                  {t.entryList.yearOption(year)}
                 </option>
               ))}
             </select>
@@ -209,13 +215,15 @@ export const EntryList = memo(function EntryList({
             <button
               type="button"
               className={`filter-chip ${sortMode === "relevance" ? "is-active" : ""}`}
-              title="切换按相关度或按日期排序"
+              title={t.entryList.sortToggleTitle}
               onClick={() =>
                 onSortModeChange(sortMode === "date" ? "relevance" : "date")
               }
             >
               <ArrowDownUp size={12} />
-              {sortMode === "relevance" ? "相关度" : "按日期"}
+              {sortMode === "relevance"
+                ? t.entryList.sortRelevance
+                : t.entryList.sortDate}
             </button>
           )}
           {selectedYear !== null && (
@@ -224,7 +232,7 @@ export const EntryList = memo(function EntryList({
               className="filter-chip filter-chip--clear"
               onClick={() => onYearChange(null)}
             >
-              重置
+              {t.entryList.reset}
             </button>
           )}
         </div>
@@ -248,11 +256,11 @@ export const EntryList = memo(function EntryList({
           </div>
         ) : entries.length === 0 ? (
           <div className="empty-list">
-            <span>这里暂时是空的</span>
+            <span>{t.entryList.emptyTitle}</span>
             <p>
               {query || selectedYear !== null
-                ? "换一个关键词或重置筛选试试。"
-                : "按 Ctrl + N 写下第一篇日记吧。"}
+                ? t.entryList.emptyFiltered
+                : t.entryList.emptyDefault}
             </p>
           </div>
         ) : (
@@ -267,7 +275,9 @@ export const EntryList = memo(function EntryList({
               {visibleSlice.map((entry) => {
                 const hasManualTitle = Boolean(entry.title.trim());
                 const snippetText =
-                  entry.matchSnippet || entry.excerpt || "还没有写下内容";
+                  entry.matchSnippet ||
+                  entry.excerpt ||
+                  t.entryList.noContentExcerpt;
 
                 return (
                   <button
@@ -281,7 +291,11 @@ export const EntryList = memo(function EntryList({
                   >
                     <div className="entry-card__date">
                       <span className="entry-card__date-label">
-                        {formatEntryDateSmart(entry.entryDate, currentYear)}
+                        {formatEntryDateSmart(
+                          entry.entryDate,
+                          currentYear,
+                          locale,
+                        )}
                       </span>
                       <div className="entry-card__date-right">
                         {entry.isFavorite && (
@@ -289,13 +303,17 @@ export const EntryList = memo(function EntryList({
                             size={13}
                             fill="currentColor"
                             className="entry-card__heart"
-                            aria-label="已收藏"
+                            aria-label={t.entryList.favoritedAria}
                           />
                         )}
                         <time dateTime={entry.writtenAt ?? entry.updatedAt}>
                           {entry.writtenAt
-                            ? `落笔 ${formatWrittenAt(entry.writtenAt)}`
-                            : `修改 ${formatUpdatedAt(entry.updatedAt)}`}
+                            ? t.entryList.writtenAt(
+                                formatWrittenAt(entry.writtenAt),
+                              )
+                            : t.entryList.editedAt(
+                                formatUpdatedAt(entry.updatedAt),
+                              )}
                         </time>
                       </div>
                     </div>
@@ -324,7 +342,9 @@ export const EntryList = memo(function EntryList({
                       </div>
                       <div className="entry-card__stats">
                         {entry.charCount > 0 && (
-                          <span className="char-pill">{entry.charCount} 字</span>
+                          <span className="char-pill">
+                            {t.entryList.charCount(entry.charCount)}
+                          </span>
                         )}
                       </div>
                     </div>

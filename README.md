@@ -10,9 +10,7 @@ A local-first, fully offline personal diary desktop app built for quiet writing 
 
 No accounts, no cloud sync, no telemetry — all of your entries live in a single portable SQLite database on your machine and can be exported losslessly at any time to Markdown, plain text, or vector PDF.
 
-> Note: The application UI is currently in Simplified Chinese.
-
-![Mori Diary Main Workspace (Light Mode)](assets/preview-light.png)
+![Mori Diary English Interface (Light Mode)](assets/preview-en.png)
 
 ---
 
@@ -21,7 +19,7 @@ No accounts, no cloud sync, no telemetry — all of your entries live in a singl
 ### Writing & Reading Experience
 - **Separate Browse & Edit Modes**: Past entries open in read-only Markdown preview to prevent accidental edits; double-click the body or press `Ctrl+E` to edit. New entries open directly in edit mode.
 - **Crash-Safe Auto-Save**: Single-flight serial save queue triggers 2 seconds after typing stops, pauses cleanly during CJK IME composition without moving the cursor, never overwrites continued typing when a save completes, and flushes pending edits on tab switch, page hide, or window close.
-- **Focus & Personalization**: One active entry per day (enforced at the database level), Focus Mode, Light / Dark / System theme, and customizable font family (Serif / Sans / Kai), font size, and reading width.
+- **Focus, Bilingual UI & Personalization**: One active entry per day (enforced at the database level), Focus Mode, instant **English / Simplified Chinese** UI switching (synced to PDF exports as well), Light / Dark / System theme, and customizable font family (Serif / Sans / Kai), font size, and reading width.
 
 ### Search & Reflection
 - **Full-Text Search (CJK-Friendly)**: Powered by SQLite FTS5 `trigram` indexing with space-separated multi-keyword `AND` queries and highlighted snippets, alongside year, tag, favorite, and trash filters.
@@ -40,6 +38,9 @@ No accounts, no cloud sync, no telemetry — all of your entries live in a singl
 ---
 
 ## Screenshots
+
+### Simplified Chinese Interface
+![Mori Diary Chinese Interface (Light Mode)](assets/preview-light.png)
 
 ### Dark Mode
 ![Mori Diary Dark Mode](assets/preview-dark.png)

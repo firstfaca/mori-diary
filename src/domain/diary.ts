@@ -130,7 +130,11 @@ export const backupInfoSchema = z.object({
 
 export type BackupInfo = z.infer<typeof backupInfoSchema>;
 
+export const appLocaleSchema = z.enum(["zh-CN", "en"]);
+export type AppLocale = z.infer<typeof appLocaleSchema>;
+
 export const appSettingsSchema = z.object({
+  locale: appLocaleSchema.default("zh-CN"),
   theme: z.enum(["system", "light", "dark"]).default("system"),
   fontFamily: z.enum(["serif", "sans", "kai"]).default("serif"),
   fontSize: z.number().int().min(14).max(22).default(16),

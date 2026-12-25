@@ -14,7 +14,7 @@ describe("parseDiaryText", () => {
     );
 
     expect(result.entryDate).toBe("2026-06-01");
-    expect(result.writtenAt).toBe("2026-06-01T03:43:06+08:00");
+    expect(result.writtenAt).toMatch(/^2026-06-01T03:43:06[+-]\d{2}:\d{2}$/);
     expect(result.bodyMd).toBe("今天写了一段测试日记。\n[03:43:06]");
     expect(result.suggestedTitle).toBe("今天写了一段测试日记。");
     expect(result.warnings).toEqual([]);

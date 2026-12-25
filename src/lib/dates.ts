@@ -6,29 +6,46 @@ import {
   parseISO,
   startOfMonth,
 } from "date-fns";
-import { zhCN } from "date-fns/locale";
+import { enUS, zhCN } from "date-fns/locale";
+import type { AppLocale } from "../domain/diary";
 
 export function todayKey(now = new Date()): string {
   return format(now, "yyyy-MM-dd");
 }
 
-export function formatEntryDate(date: string, showYear = false): string {
+export function formatEntryDate(
+  date: string,
+  showYear = false,
+  locale: AppLocale = "zh-CN",
+): string {
   const parsed = parseISO(date);
   if (Number.isNaN(parsed.getTime())) {
     return date;
+  }
+  if (locale === "en") {
+    return format(parsed, showYear ? "EEE, MMM d, yyyy" : "EEE, MMM d", {
+      locale: enUS,
+    });
   }
   return format(parsed, showYear ? "yyyy年M月d日 EEEE" : "M月d日 EEEE", {
     locale: zhCN,
   });
 }
 
-export function formatEntryDateSmart(date: string, currentYear?: number): string {
+export function formatEntryDateSmart(
+  date: string,
+  currentYear?: number,
+  locale: AppLocale = "zh-CN",
+): string {
   const yearNow = currentYear ?? new Date().getFullYear();
   const entryYear = Number(date.slice(0, 4));
-  return formatEntryDate(date, entryYear !== yearNow);
+  return formatEntryDate(date, entryYear !== yearNow, locale);
 }
 
-export function formatMonth(date: Date): string {
+export function formatMonth(date: Date, locale: AppLocale = "zh-CN"): string {
+  if (locale === "en") {
+    return format(date, "MMM yyyy", { locale: enUS });
+  }
   return format(date, "yyyy年 M月", { locale: zhCN });
 }
 

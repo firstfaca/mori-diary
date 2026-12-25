@@ -333,4 +333,30 @@ describe("App core flows & data safety regressions", () => {
       );
     });
   });
+
+  it("switches UI language live between Simplified Chinese and English and persists setting", async () => {
+    const repository = new InMemoryTestRepository(buildSampleEntries());
+    render(<App repository={repository} />);
+
+    expect(await screen.findByText("写一篇日记")).toBeVisible();
+    expect(document.documentElement.lang).toBe("zh-CN");
+
+    fireEvent.click(screen.getByTestId("locale-toggle"));
+
+    expect(await screen.findByText("New Entry")).toBeVisible();
+    expect(screen.getByText("On This Day")).toBeVisible();
+    expect(screen.getByText("Statistics")).toBeVisible();
+    expect(document.documentElement.lang).toBe("en");
+    expect(document.title).toBe("Mori Diary");
+    expect((await repository.getSettings()).locale).toBe("en");
+
+    // Switch back via SettingsDialog
+    fireEvent.click(screen.getByText("Preferences & Storage"));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "简体中文" }));
+
+    expect(await screen.findByText("写一篇日记")).toBeVisible();
+    expect(document.documentElement.lang).toBe("zh-CN");
+    expect((await repository.getSettings()).locale).toBe("zh-CN");
+  });
 });

@@ -80,8 +80,20 @@ export function readConfiguredDataRoot(iniFilePath: string): string | null {
       text = raw.subarray(2).toString("utf16le");
     } else if (raw.length >= 2 && raw[1] === 0x00) {
       text = raw.toString("utf16le");
+    } else if (
+      raw.length >= 3 &&
+      raw[0] === 0xef &&
+      raw[1] === 0xbb &&
+      raw[2] === 0xbf
+    ) {
+      text = raw.subarray(3).toString("utf8");
     } else {
-      text = raw.toString("utf8").replace(/^\uFEFF/, "");
+      try {
+        text = new TextDecoder("utf-8", { fatal: true }).decode(raw);
+      } catch {
+        // Fallback for legacy Win32 ANSI/GBK INI files created without a UTF-16LE BOM
+        text = new TextDecoder("gb18030").decode(raw);
+      }
     }
 
     for (const rawLine of text.split(/\r?\n/)) {

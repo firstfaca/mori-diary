@@ -133,6 +133,14 @@ describe("desktop data paths", () => {
     const utf8IniPath = path.join(tmp, "storage-utf8.ini");
     fs.writeFileSync(utf8IniPath, `[MoriDiary]\nDataDir=${unicodeTarget}\n`, "utf8");
     expect(readConfiguredDataRoot(utf8IniPath)).toBe(path.resolve(unicodeTarget));
+
+    // Also supports legacy Win32 ANSI/GBK storage.ini (e.g. Chinese "文档" bytes CE C4 B5 B5)
+    const gbkIniPath = path.join(tmp, "storage-gbk.ini");
+    const gbkPrefix = Buffer.from("[MoriDiary]\r\nDataDir=C:\\Demo\\", "ascii");
+    const gbkDocs = Buffer.from([0xce, 0xc4, 0xb5, 0xb5]); // "文档" in GBK/GB18030
+    const gbkSuffix = Buffer.from("\\MoriDiary\r\n", "ascii");
+    fs.writeFileSync(gbkIniPath, Buffer.concat([gbkPrefix, gbkDocs, gbkSuffix]));
+    expect(readConfiguredDataRoot(gbkIniPath)).toContain("文档");
   });
 
   it("detects when a target path is inside or equal to the install directory", () => {

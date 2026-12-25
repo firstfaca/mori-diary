@@ -120,6 +120,12 @@
     ${EndIf}
 
     CreateDirectory "$APPDATA\MoriDiary"
+    ; Pre-create storage.ini with UTF-16LE BOM so Win32 WriteINIStr writes Unicode instead of ANSI/GBK
+    ${IfNot} ${FileExists} "$APPDATA\MoriDiary\storage.ini"
+      FileOpen $0 "$APPDATA\MoriDiary\storage.ini" w
+      FileWriteWord $0 0xFEFF
+      FileClose $0
+    ${EndIf}
     WriteINIStr "$APPDATA\MoriDiary\storage.ini" "MoriDiary" "DataDir" "$DataDir"
     CreateDirectory "$DataDir"
     CreateDirectory "$DataDir\data"
